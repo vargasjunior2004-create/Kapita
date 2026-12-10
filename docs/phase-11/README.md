@@ -53,7 +53,8 @@ CI, fecha de nacimiento y dirección del prestamista, el nombre de la
 organización y los datos de acceso de su propietario. El identificador de
 organización se sugiere desde el nombre y puede editarse; debe comunicarse al
 prestamista para iniciar sesión. La contraseña se entrega por un medio seguro.
-El cambio obligatorio de contraseña al primer acceso todavía no existe.
+El cambio obligatorio al primer acceso no se aplica actualmente a los
+propietarios de organizaciones.
 
 La migración `91d5b7f438a1` añade `lender_owner_profiles` para los datos
 personales del propietario. Respaldar la base antes de aplicarla; revertirla
@@ -75,10 +76,17 @@ de migración: antes de **recrearlo**, reconstruir la imagen para incluirlos,
 por ejemplo con `POSTGRES_PORT=15432 docker compose up -d --build` si ese sigue
 siendo el puerto local. No se ha actualizado producción.
 
+La migración `f4a2d9c6e381` añade el estado de cambio obligatorio de contraseña.
+Los administradores de plataforma creados por bootstrap deben cambiar su
+contraseña antes de acceder a la aplicación. La API solo permite consultar la
+identidad, cambiar la contraseña, renovar o cerrar la sesión hasta completar el
+cambio; el cambio revoca las sesiones y exige iniciar sesión nuevamente. El seed
+no modifica la contraseña ni el estado de cuentas ya existentes. La migración
+conserva las cuentas existentes sin obligarlas a cambiar su contraseña.
+
 **No está listo para producción:** siguen pendientes el alta segura de la
-cuenta inicial en staging, el cambio obligatorio de contraseña al primer acceso,
-las pruebas de la aplicación y del aislamiento en staging y una restauración de
-respaldo verificada.
+cuenta inicial en staging, las pruebas de la aplicación y del aislamiento en
+staging y una restauración de respaldo verificada.
 
 ## Límite de intentos de login
 

@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Request, Response, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import Authenticated, DbSession
+from app.api.deps import DbSession, PasswordChangeUser
 from app.schemas.auth import (
     ChangePasswordRequest,
     LoginRequest,
@@ -59,7 +59,7 @@ def logout(payload: LogoutRequest, db: DbSession) -> Response:
 
 
 @router.get("/me", response_model=UserSummary)
-def me(current_user: Authenticated, db: DbSession) -> UserSummary:
+def me(current_user: PasswordChangeUser, db: DbSession) -> UserSummary:
     """Return the authenticated account and its roles."""
     return user_summary(db, current_user.account)
 
@@ -67,7 +67,7 @@ def me(current_user: Authenticated, db: DbSession) -> UserSummary:
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
 def change_password(
     payload: ChangePasswordRequest,
-    current_user: Authenticated,
+    current_user: PasswordChangeUser,
     db: DbSession,
 ) -> Response:
     """Change the caller's password and invalidate all existing sessions."""

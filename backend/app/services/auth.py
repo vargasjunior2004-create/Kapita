@@ -317,6 +317,7 @@ def change_password(
         )
 
     account.password_hash = hash_password(new_password)
+    account.must_change_password = False
     account.token_version += 1
     now = datetime.now(UTC)
     db.execute(

@@ -75,11 +75,23 @@ def get_current_user(
     return identity
 
 
+def require_password_changed(
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+) -> CurrentUser:
+    """Block application access until the initial password has been changed."""
+    if current_user.account.must_change_password:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Debes cambiar tu contraseña antes de continuar.",
+        )
+    return current_user
+
+
 def require_roles(*required: RoleCode) -> Callable[..., CurrentUser]:
     """Build a dependency that requires at least one of the given roles."""
 
     def dependency(
-        current_user: Annotated[CurrentUser, Depends(get_current_user)],
+        current_user: Annotated[CurrentUser, Depends(require_password_changed)],
     ) -> CurrentUser:
         if current_user.roles.isdisjoint(required) or (
             current_user.is_platform_admin
@@ -94,7 +106,8 @@ def require_roles(*required: RoleCode) -> Callable[..., CurrentUser]:
     return dependency
 
 
-Authenticated = Annotated[CurrentUser, Depends(get_current_user)]
+Authenticated = Annotated[CurrentUser, Depends(require_password_changed)]
+PasswordChangeUser = Annotated[CurrentUser, Depends(get_current_user)]
 PlatformAdmin = Annotated[CurrentUser, Depends(require_roles(RoleCode.PLATFORM_ADMIN))]
 LenderOwner = Annotated[CurrentUser, Depends(require_roles(RoleCode.LENDER_OWNER))]
 AccountManager = Annotated[

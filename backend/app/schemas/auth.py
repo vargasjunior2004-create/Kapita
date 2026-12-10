@@ -60,6 +60,7 @@ class UserSummary(BaseModel):
     lender_id: UUID | None
     lender_name: str | None = None
     roles: list[RoleCode]
+    must_change_password: bool
     last_login_at: datetime | None = None
     platform_manageable: bool | None = None
 

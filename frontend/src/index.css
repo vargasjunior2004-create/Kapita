@@ -2307,6 +2307,14 @@ a {
   background: #f7f9f7;
 }
 
+.password-setup {
+  min-height: 100vh;
+}
+
+.password-setup .logout-button {
+  margin-top: 20px;
+}
+
 .login-panel-inner {
   width: min(390px, 100%);
 }
