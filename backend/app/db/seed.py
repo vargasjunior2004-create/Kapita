@@ -51,6 +51,7 @@ def seed_platform_admin(
             email=normalized_email,
             full_name=full_name.strip(),
             password_hash=hash_password(password),
+            must_change_password=True,
             status=UserStatus.ACTIVE,
         )
         session.add(account)

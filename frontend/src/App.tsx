@@ -81,7 +81,7 @@ const sectionIcons: Record<Section, typeof LayoutDashboard> = {
   platform_audit: ScrollText,
 };
 
-function PasswordSettings({ onChanged }: { onChanged: () => void }) {
+function PasswordSettings({ onChanged, required = false }: { onChanged: () => void; required?: boolean }) {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -107,7 +107,7 @@ function PasswordSettings({ onChanged }: { onChanged: () => void }) {
   }
 
   return <section className="workspace-stack">
-    <div className="page-heading"><p className="section-kicker">SEGURIDAD DE LA CUENTA</p><h2>Cambiar contraseña</h2><p className="section-copy">Al guardar se cerrarán todas tus sesiones. Deberás ingresar nuevamente.</p></div>
+    <div className="page-heading"><p className="section-kicker">SEGURIDAD DE LA CUENTA</p><h2>Cambiar contraseña</h2><p className="section-copy">{required ? 'Debes cambiar tu contraseña temporal antes de continuar. ' : ''}Al guardar se cerrarán todas tus sesiones. Deberás ingresar nuevamente.</p></div>
     <form className="surface form-stack" onSubmit={submit}>
       <label className="field"><span>Contraseña actual</span><input type="password" autoComplete="current-password" required value={current} onChange={(event) => setCurrent(event.target.value)} /></label>
       <label className="field"><span>Nueva contraseña</span><input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={next} onChange={(event) => setNext(event.target.value)} /></label>
@@ -613,6 +613,11 @@ export default function App() {
     }
   }
 
+  function passwordChanged() {
+    setUser(null);
+    setAuthNotice('Contraseña actualizada. Ingresa nuevamente con tu nueva contraseña.');
+  }
+
   if (!ready) return <LoadingScreen />;
   if (!user) {
     return (
@@ -625,8 +630,13 @@ export default function App() {
       />
     );
   }
-  return <Workspace onLogout={signOut} user={user} onPasswordChanged={() => {
-    setUser(null);
-    setAuthNotice('Contraseña actualizada. Ingresa nuevamente con tu nueva contraseña.');
-  }} />;
+  if (user.must_change_password) {
+    return <main className="login-panel password-setup">
+      <div className="login-panel-inner">
+        <PasswordSettings onChanged={passwordChanged} required />
+        <button className="logout-button" onClick={signOut} type="button">Cerrar sesión</button>
+      </div>
+    </main>;
+  }
+  return <Workspace onLogout={signOut} user={user} onPasswordChanged={passwordChanged} />;
 }

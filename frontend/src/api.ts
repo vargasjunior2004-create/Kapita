@@ -12,6 +12,7 @@ export interface UserSummary {
   lender_id: string | null;
   lender_name?: string | null;
   roles: RoleCode[];
+  must_change_password: boolean;
   platform_manageable?: boolean | null;
 }
 

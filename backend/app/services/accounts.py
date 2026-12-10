@@ -47,6 +47,7 @@ def user_summary(db: Session, account: UserAccount) -> UserSummary:
         lender_id=account.lender_id,
         lender_name=identity.lender_name,
         roles=sorted(identity.roles, key=lambda role: role.value),
+        must_change_password=account.must_change_password,
         last_login_at=account.last_login_at,
     )
 
@@ -94,6 +95,7 @@ def _user_summaries(
                     if platform_view
                     else sorted(account_roles, key=lambda role: role.value)
                 ),
+                must_change_password=account.must_change_password,
                 last_login_at=account.last_login_at,
                 platform_manageable=(
                     account_roles == {RoleCode.LENDER_OWNER} if platform_view else None
