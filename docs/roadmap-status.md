@@ -173,7 +173,7 @@ Kapita (capital y crecimiento) es una plataforma web para digitalizar préstamos
 - Enums de dominio como `VARCHAR` con check (`native_enum=False`).
 - Seed idempotente del catálogo de roles (4 roles).
 - Pruebas de metadata: tablas esperadas, sin `FLOAT`, montos `NUMERIC(14,2)` e invariantes declaradas.
-- Backend con entrypoint que ejecuta `alembic upgrade head` antes de iniciar la API.
+- Backend con migraciones y seed automáticos en desarrollo; en producción se ejecutan por separado antes de iniciar la API.
 - Validación en contenedor: build de backend, migración automática y health check `{"status":"ok"}`.
 - **Validación del propietario:** Fase 3 aprobada.
 

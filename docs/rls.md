@@ -23,6 +23,11 @@ After migrating a new database, an administrator enables login once (choose a st
 ALTER ROLE kapita_app LOGIN PASSWORD '<strong password>';
 ```
 
+In production the API entrypoint does not run migrations or seed data. Run Alembic
+and the bootstrap seed separately with the owner connection before starting the API;
+the long-running API should receive only the restricted runtime connection. Confirm
+the database and take an appropriate backup before applying migrations.
+
 The migration `d9f4b65c2381` removes table privileges granted by Supabase defaults to
 `PUBLIC`, `anon`, `authenticated`, and `service_role` on the KAPITA tables and Alembic
 version table. In particular, RLS does not protect against `TRUNCATE`. These roles
