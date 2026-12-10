@@ -10,9 +10,10 @@ from app.core.config import settings
 from app.db.base import Base
 
 config = context.config
+database_url = config.attributes.get("url") or settings.owner_database_url
 config.set_main_option(
     "sqlalchemy.url",
-    config.attributes.get("url") or settings.owner_database_url,
+    database_url.replace("%", "%%"),
 )
 
 if config.config_file_name is not None and not config.attributes.get("skip_logging"):

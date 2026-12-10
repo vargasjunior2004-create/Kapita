@@ -6,7 +6,7 @@ Autorizada e iniciada el 2026-12-05. No se ha desplegado Kapita ni se ha probado
 
 ## Protecciones implementadas
 
-Con `APP_ENV=production` o `APP_ENV=prod`, la API y el entrypoint rechazan la clave JWT de desarrollo, `APP_DEBUG=true`, `DATABASE_ECHO=true`, y orígenes CORS vacíos, locales, con comodines o que no sean orígenes HTTPS. La comprobación del entrypoint ocurre antes de migrar o crear el administrador. No verifica la entropía de la clave: debe generarse de forma segura.
+Con `APP_ENV=production` o `APP_ENV=prod`, la API y el entrypoint rechazan la clave JWT de desarrollo, `APP_DEBUG=true`, `DATABASE_ECHO=true`, y orígenes CORS vacíos, locales, con comodines o que no sean orígenes HTTPS. No verifica la entropía de la clave: debe generarse de forma segura. En producción, el entrypoint no ejecuta migraciones ni seed; son pasos administrativos separados.
 
 En desarrollo no se aplican estas restricciones. Las credenciales de administrador son opcionales y solo crean una cuenta cuando todavía no existe; no actualizan contraseñas existentes.
 
@@ -58,18 +58,15 @@ El cambio obligatorio de contraseña al primer acceso todavía no existe.
 La migración `91d5b7f438a1` añade `lender_owner_profiles` para los datos
 personales del propietario. Respaldar la base antes de aplicarla; revertirla
 elimina estos datos. Los clientes anteriores pueden seguir creando
-organizaciones sin esos tres datos, pero el formulario nuevo los exige. No se
-han añadido políticas RLS; proteger estos datos y resolver RLS antes de
-desplegar.
+organizaciones sin esos tres datos, pero el formulario nuevo los exige. Se han
+añadido políticas RLS para esta tabla y las demás tablas de la aplicación.
 
-El diseño pendiente de RLS debe negar al contexto de plataforma las filas
-privadas de prestatarios y finanzas, conservar los permisos por organización,
-propiedad y asignación, y habilitar únicamente datos administrativos autorizados.
-FastAPI usa actualmente una credencial de base compartida: el propietario de
-tablas o un rol con `BYPASSRLS` puede ignorar las políticas. La implementación
-requiere roles no privilegiados, contexto autenticado por transacción, limpieza
-segura del contexto entre conexiones del pool y pruebas con roles que no omitan
-RLS. No se ha inspeccionado un proyecto Supabase externo.
+RLS utiliza el rol restringido `kapita_app` y un contexto autenticado por
+transacción. Las migraciones y el seed requieren una conexión privilegiada
+separada, que no debe utilizar la API. Las pruebas locales cubren aislamiento
+entre organizaciones y denegación de datos financieros al superadministrador.
+La migración se aplicó en staging, pero falta comprobar allí el acceso de la
+aplicación y el aislamiento con datos de prueba. Ver [RLS](../rls.md).
 
 En el entorno local, con respaldo confirmado y autorización del propietario,
 se aplicaron las migraciones `0e84c2d74b19` y `91d5b7f438a1` y se verificó
@@ -78,10 +75,10 @@ de migración: antes de **recrearlo**, reconstruir la imagen para incluirlos,
 por ejemplo con `POSTGRES_PORT=15432 docker compose up -d --build` si ese sigue
 siendo el puerto local. No se ha actualizado producción.
 
-**No está listo para despliegue:** siguen pendientes el alta segura de la
-cuenta inicial con cambio obligatorio de contraseña y la implementación y
-validación de RLS con un rol de base de datos que no la omita. Las políticas
-RLS de un proyecto Supabase externo no han sido inspeccionadas.
+**No está listo para producción:** siguen pendientes el alta segura de la
+cuenta inicial en staging, el cambio obligatorio de contraseña al primer acceso,
+las pruebas de la aplicación y del aislamiento en staging y una restauración de
+respaldo verificada.
 
 ## Límite de intentos de login
 
@@ -110,11 +107,11 @@ requiere protección complementaria en el proxy y monitoreo.
 
 ## Preparación de Render y Supabase
 
-Esta es una guía de preparación, no un despliegue realizado. Requiere un repositorio conectado a Render, un proyecto PostgreSQL, acceso administrativo, revisión legal en Bolivia y autorización específica del propietario. El workspace actual no es un repositorio Git.
+Esta es una guía de preparación, no un despliegue realizado. Requiere un repositorio conectado a Render, un proyecto PostgreSQL, acceso administrativo, revisión legal en Bolivia y autorización específica del propietario.
 
 1. Preparar una base de datos de pruebas independiente; obtener su conexión PostgreSQL de Supabase con TLS y credenciales de acceso apropiadas. Usar `postgresql+psycopg://` en `DATABASE_URL`. No publicar contraseñas en código ni enviarlas por chat.
-2. Preparar un Web Service de Render con directorio raíz `backend`, Python 3.12 y build `pip install .`. Configurar el inicio como `sh entrypoint.sh uvicorn app.main:app --host 0.0.0.0 --port "$PORT"`. El entrypoint aplica migraciones y seed al iniciar: coordinar despliegues y respaldo antes de ejecutarlos sobre datos existentes.
-3. Configurar como variables privadas del servicio `APP_ENV=production`, `APP_DEBUG=false`, `DATABASE_ECHO=false`, `DATABASE_URL`, `JWT_SECRET_KEY` único y aleatorio de al menos 32 caracteres, y `CORS_ORIGINS` con los orígenes HTTPS exactos del frontend, separados por comas y sin `/` final. Configurar temporalmente las variables `PLATFORM_ADMIN_EMAIL` y `PLATFORM_ADMIN_PASSWORD` para bootstrap y retirarlas después.
+2. Ejecutar por separado las migraciones y el seed con `MIGRATION_DATABASE_URL` y las credenciales de administrador únicamente durante el bootstrap, tras verificar el destino y un respaldo apropiado. Retirar esas credenciales después. Preparar un Web Service con directorio raíz `backend`, Python 3.12 y build `pip install .`. Configurar el inicio como `sh entrypoint.sh uvicorn app.main:app --host 0.0.0.0 --port "$PORT"`. En producción el entrypoint no aplica migraciones ni seed.
+3. Configurar como variables privadas del servicio `APP_ENV=production`, `APP_DEBUG=false`, `DATABASE_ECHO=false`, `DATABASE_URL` del rol restringido, `JWT_SECRET_KEY` único y aleatorio de al menos 32 caracteres, y `CORS_ORIGINS` con los orígenes HTTPS exactos del frontend, separados por comas y sin `/` final. No poner la conexión propietaria ni credenciales de bootstrap en el servicio de API permanente.
 4. Preparar un Static Site de Render con directorio raíz `frontend`, build `npm ci && npm run build` y directorio publicado `dist`. Configurar `VITE_API_BASE_URL` **antes del build** como la URL HTTPS pública de la API seguida de `/api/v1`. Las variables `VITE_*` son públicas en el navegador; nunca contienen secretos.
 5. En un entorno de pruebas, comprobar HTTPS, `GET /api/v1/health`, login, permisos por rol, aislamiento de tenants, operaciones y reportes. Health solo confirma que responde el proceso; no comprueba disponibilidad de la base ni integridad financiera.
 
