@@ -8,7 +8,13 @@ Autorizada e iniciada el 2026-12-05. No se ha desplegado Kapita ni se ha probado
 
 Con `APP_ENV=production` o `APP_ENV=prod`, la API y el entrypoint rechazan la clave JWT de desarrollo, `APP_DEBUG=true`, `DATABASE_ECHO=true`, y orígenes CORS vacíos, locales, con comodines o que no sean orígenes HTTPS. No verifica la entropía de la clave: debe generarse de forma segura. En producción, el entrypoint no ejecuta migraciones ni seed; son pasos administrativos separados.
 
-En desarrollo no se aplican estas restricciones. Las credenciales de administrador son opcionales y solo crean una cuenta cuando todavía no existe; no actualizan contraseñas existentes.
+En desarrollo no se aplican estas restricciones. Las credenciales de bootstrap
+son opcionales, pero deben proporcionarse el correo y la contraseña juntos.
+El proceso crea solo el primer administrador de plataforma: rechaza crear otro
+o promover una cuenta existente. Una repetición con el mismo administrador no
+modifica su contraseña ni su estado; las altas concurrentes se serializan en
+la base de datos. Gestionar administradores adicionales requiere otro
+procedimiento administrativo autorizado, no este bootstrap.
 
 Las pruebas de integración crean una base PostgreSQL temporal de nombre único y solo eliminan la base que crearon; ya no eliminan la base indicada en `TEST_DATABASE_URL`. Debe usarse un servidor exclusivo para pruebas. Una interrupción abrupta puede dejar la base temporal sin limpiar.
 
