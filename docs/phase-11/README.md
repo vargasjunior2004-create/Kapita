@@ -1,0 +1,181 @@
+# Fase 11 — Endurecimiento y despliegue
+
+## Estado
+
+Autorizada e iniciada el 2026-12-05. No se ha desplegado Kapita ni se ha probado la restauración de un respaldo operativo. Antes de usar datos reales se requieren los controles y decisiones pendientes de esta guía.
+
+## Protecciones implementadas
+
+Con `APP_ENV=production` o `APP_ENV=prod`, la API y el entrypoint rechazan la clave JWT de desarrollo, `APP_DEBUG=true`, `DATABASE_ECHO=true`, y orígenes CORS vacíos, locales, con comodines o que no sean orígenes HTTPS. La comprobación del entrypoint ocurre antes de migrar o crear el administrador. No verifica la entropía de la clave: debe generarse de forma segura.
+
+En desarrollo no se aplican estas restricciones. Las credenciales de administrador son opcionales y solo crean una cuenta cuando todavía no existe; no actualizan contraseñas existentes.
+
+Las pruebas de integración crean una base PostgreSQL temporal de nombre único y solo eliminan la base que crearon; ya no eliminan la base indicada en `TEST_DATABASE_URL`. Debe usarse un servidor exclusivo para pruebas. Una interrupción abrupta puede dejar la base temporal sin limpiar.
+
+## Cabeceras de respuestas
+
+Las respuestas normales de la API, los errores controlados y las solicitudes
+CORS preliminares incluyen `Cache-Control: no-store` y
+`X-Content-Type-Options: nosniff`. Las descargas conservan estas cabeceras.
+Un error `500` no controlado se genera fuera de este middleware y no las
+incluye; el proxy de despliegue debe cubrir también sus propias respuestas y
+esos errores. Esta medida no protege contra XSS ni reemplaza HTTPS o la gestión
+segura de sesiones. No modifica la caché del frontend estático.
+
+## Panel de administración de plataforma
+
+El rol existente `PLATFORM_ADMIN` dispone de un panel independiente con
+cuatro indicadores obtenidos de la base: organizaciones registradas, activas,
+suspendidas y cuentas de prestamistas. También administra organizaciones,
+cuentas de prestamistas y auditoría de sus acciones administrativas.
+Las consultas se autorizan en el backend; los demás roles no pueden acceder a
+estos indicadores ni a la auditoría global. La lista de organizaciones y la
+auditoría están paginadas. La consulta de cuentas sigue usando el listado
+existente sin paginación.
+
+El administrador no puede consultar prestatarios, sus cuentas ni información
+financiera mediante los endpoints operativos; tampoco se incluyen recuentos de
+prestatarios o préstamos en el panel o en la lista de organizaciones. La
+auditoría solo muestra acciones administrativas permitidas sobre organizaciones
+y cuentas exclusivas de prestamistas, sin imágenes anteriores o posteriores.
+Las cuentas de prestamistas con otros roles se cuentan y aparecen en la lista,
+pero solo se muestra su rol de prestamista y no se permite cambiar su estado o
+contraseña desde plataforma, para evitar afectar otros accesos. Esos casos
+requieren revisión administrativa.
+
+El panel reutiliza las operaciones de suspensión y reactivación de
+organizaciones y cuentas. No ofrece eliminación. La suspensión de una
+organización invalida las sesiones de sus usuarios sin modificar préstamos.
+El panel no introduce un nuevo rol ni crea una cuenta inicial.
+
+En **Organizaciones**, el administrador puede registrar el nombre completo,
+CI, fecha de nacimiento y dirección del prestamista, el nombre de la
+organización y los datos de acceso de su propietario. El identificador de
+organización se sugiere desde el nombre y puede editarse; debe comunicarse al
+prestamista para iniciar sesión. La contraseña se entrega por un medio seguro.
+El cambio obligatorio de contraseña al primer acceso todavía no existe.
+
+La migración `91d5b7f438a1` añade `lender_owner_profiles` para los datos
+personales del propietario. Respaldar la base antes de aplicarla; revertirla
+elimina estos datos. Los clientes anteriores pueden seguir creando
+organizaciones sin esos tres datos, pero el formulario nuevo los exige. No se
+han añadido políticas RLS; proteger estos datos y resolver RLS antes de
+desplegar.
+
+El diseño pendiente de RLS debe negar al contexto de plataforma las filas
+privadas de prestatarios y finanzas, conservar los permisos por organización,
+propiedad y asignación, y habilitar únicamente datos administrativos autorizados.
+FastAPI usa actualmente una credencial de base compartida: el propietario de
+tablas o un rol con `BYPASSRLS` puede ignorar las políticas. La implementación
+requiere roles no privilegiados, contexto autenticado por transacción, limpieza
+segura del contexto entre conexiones del pool y pruebas con roles que no omitan
+RLS. No se ha inspeccionado un proyecto Supabase externo.
+
+En el entorno local, con respaldo confirmado y autorización del propietario,
+se aplicaron las migraciones `0e84c2d74b19` y `91d5b7f438a1` y se verificó
+`alembic check`. El contenedor en ejecución recibió temporalmente los archivos
+de migración: antes de **recrearlo**, reconstruir la imagen para incluirlos,
+por ejemplo con `POSTGRES_PORT=15432 docker compose up -d --build` si ese sigue
+siendo el puerto local. No se ha actualizado producción.
+
+**No está listo para despliegue:** siguen pendientes el alta segura de la
+cuenta inicial con cambio obligatorio de contraseña y la implementación y
+validación de RLS con un rol de base de datos que no la omita. Las políticas
+RLS de un proyecto Supabase externo no han sido inspeccionadas.
+
+## Límite de intentos de login
+
+Después de cinco credenciales incorrectas dentro de una ventana de 15 minutos
+para la misma combinación de correo, organización y dirección de conexión, el
+login bloquea esa combinación durante otros 15 minutos. El quinto intento
+incorrecto devuelve `401`; los siguientes
+devuelven `429` con `Retry-After`. Un login correcto antes del bloqueo elimina
+los fallos acumulados. Las cuentas inexistentes siguen las mismas reglas.
+
+La migración `0e84c2d74b19` crea contadores temporales en PostgreSQL. Un bloqueo
+transaccional serializa intentos simultáneos de la misma combinación entre
+instancias que compartan base de datos y clave JWT; los tiempos usan el reloj de
+PostgreSQL. La tabla guarda un HMAC de la combinación, no la contraseña ni la
+dirección en texto claro. Al rotar `JWT_SECRET_KEY` se reinician los límites
+anteriores. Cada login limpia hasta 100 registros vencidos; si no hay logins,
+los vencidos permanecen hasta el siguiente.
+
+La protección siempre está activa en producción. Docker Compose la activa por
+defecto; para ejecución directa en desarrollo, aplicar la migración y configurar
+`LOGIN_RATE_LIMIT_ENABLED=true`. Nunca confiar en encabezados de IP enviados por
+el cliente: el servidor debe aceptar datos de proxy solo de proxies confiables.
+Sin esa configuración, varios usuarios pueden compartir el límite de un proxy.
+El límite no bloquea ataques distribuidos ni intentos contra muchos correos;
+requiere protección complementaria en el proxy y monitoreo.
+
+## Preparación de Render y Supabase
+
+Esta es una guía de preparación, no un despliegue realizado. Requiere un repositorio conectado a Render, un proyecto PostgreSQL, acceso administrativo, revisión legal en Bolivia y autorización específica del propietario. El workspace actual no es un repositorio Git.
+
+1. Preparar una base de datos de pruebas independiente; obtener su conexión PostgreSQL de Supabase con TLS y credenciales de acceso apropiadas. Usar `postgresql+psycopg://` en `DATABASE_URL`. No publicar contraseñas en código ni enviarlas por chat.
+2. Preparar un Web Service de Render con directorio raíz `backend`, Python 3.12 y build `pip install .`. Configurar el inicio como `sh entrypoint.sh uvicorn app.main:app --host 0.0.0.0 --port "$PORT"`. El entrypoint aplica migraciones y seed al iniciar: coordinar despliegues y respaldo antes de ejecutarlos sobre datos existentes.
+3. Configurar como variables privadas del servicio `APP_ENV=production`, `APP_DEBUG=false`, `DATABASE_ECHO=false`, `DATABASE_URL`, `JWT_SECRET_KEY` único y aleatorio de al menos 32 caracteres, y `CORS_ORIGINS` con los orígenes HTTPS exactos del frontend, separados por comas y sin `/` final. Configurar temporalmente las variables `PLATFORM_ADMIN_EMAIL` y `PLATFORM_ADMIN_PASSWORD` para bootstrap y retirarlas después.
+4. Preparar un Static Site de Render con directorio raíz `frontend`, build `npm ci && npm run build` y directorio publicado `dist`. Configurar `VITE_API_BASE_URL` **antes del build** como la URL HTTPS pública de la API seguida de `/api/v1`. Las variables `VITE_*` son públicas en el navegador; nunca contienen secretos.
+5. En un entorno de pruebas, comprobar HTTPS, `GET /api/v1/health`, login, permisos por rol, aislamiento de tenants, operaciones y reportes. Health solo confirma que responde el proceso; no comprueba disponibilidad de la base ni integridad financiera.
+
+Referencias: [Render FastAPI](https://render.com/docs/deploy-fastapi), [Render Static Sites](https://render.com/docs/static-sites) y [respaldos Supabase](https://supabase.com/docs/guides/platform/backups).
+
+## Respaldo y restauración
+
+El propietario eligió realizar un respaldo cada 7 días y conservarlo 30 días. Esta frecuencia puede implicar perder hasta 7 días de operaciones desde el último respaldo exitoso; una falla de respaldo puede ampliar ese plazo. Aún no se ha configurado automatización ni se han definido los objetivos RPO/RTO.
+
+Los respaldos contienen datos sensibles: almacenarlos cifrados fuera del servidor, limitar accesos y verificar su integridad. Un archivo generado no demuestra que pueda restaurarse.
+
+Procedimiento orientativo para la base de Kapita con herramientas PostgreSQL compatibles con la versión del servidor. Se recomienda usar `pg_dump` y `pg_restore` de la misma versión mayor que el servidor; en una prueba, herramientas 17 generaron un `SET transaction_timeout` rechazado por PostgreSQL 16:
+
+1. Configurar en el equipo de operación servicios libpq `kapita_source` y `kapita_restore`, con credenciales en un mecanismo protegido como `.pgpass` (permisos `0600`). El destino debe ser una base **vacía y aislada**, nunca producción. No colocar credenciales en el comando, repositorio o logs.
+2. Crear un respaldo lógico en ubicación privada:
+
+   ```bash
+   umask 077
+   pg_dump --format=custom --no-owner --no-acl \
+     --dbname='service=kapita_source' --file=kapita-backup.dump
+   pg_restore --list kapita-backup.dump
+   ```
+
+3. Restaurar únicamente en la base aislada ya creada:
+
+   ```bash
+   pg_restore --exit-on-error --no-owner --no-acl \
+     --dbname='service=kapita_restore' kapita-backup.dump
+   ```
+
+4. Verificar versión Alembic, recuentos, saldos financieros, auditoría y acceso por rol usando una instancia de pruebas conectada al destino. Registrar fecha, resultado y duración; custodiar o eliminar la copia de prueba según la política aprobada. El archivo y el destino requieren protección equivalente a producción.
+
+El dump lógico anterior no respalda roles globales ni sus contraseñas; documentar y probar su recreación por separado. Para Supabase comprobar las limitaciones y permisos del proyecto y las herramientas compatibles; la documentación oficial indica que los planes gratuitos deben exportar regularmente y conservar copias externas. La disponibilidad y retención de respaldos del proveedor dependen del plan.
+
+## Pendientes antes de producción
+
+- Definir RPO/RTO y almacenamiento de copias; configurar el respaldo cada 7 días con retención de 30 días, y ejecutar y documentar una restauración aislada.
+- Aplicar protección adicional contra ataques distribuidos, evaluar protección ante XSS y gestión de sesiones: actualmente los tokens se almacenan en `sessionStorage`.
+- Completar revisión de seguridad, manejo de secretos, monitoreo, alertas, recuperación y dependencias; validar aislamiento en PostgreSQL real.
+- Confirmar configuración de TLS, permisos de base, restricciones de red, plan y límites de Render/Supabase.
+- Obtener revisión legal y autorización explícita antes de desplegar o usar información real.
+
+Como ampliación de interfaz, se habilitó la edición y cambio de estado de prestatarios y la creación de cuentas del portal. La reactivación de una cuenta de portal requiere por ahora la API de usuarios. Ver [Fase 9](../phase-9/README.md).
+
+## Validación inicial
+
+- 90 pruebas backend aprobadas; Ruff y mypy aprobados.
+- Pruebas frontend, ESLint y build aprobados.
+- El entrypoint detuvo el arranque antes de migraciones con la clave JWT de desarrollo en producción.
+- Seguridad de la base de pruebas: 13 pruebas de configuración/fixture aprobadas; en PostgreSQL aislado, dos pruebas de integración aprobaron, una base preexistente conservó sus datos y se eliminó la base temporal.
+- Límite de login: 38 pruebas de autenticación, configuración, metadata y límite aprobadas en PostgreSQL aislado; tras el último ajuste se repitieron las 7 pruebas específicas. Ruff, mypy, migración de ida/vuelta/reaplicación y `alembic check` aprobados.
+- Cabeceras de seguridad: 8 pruebas de health y reportes aprobadas en PostgreSQL aislado, incluidas exportaciones Excel y PDF; Ruff y mypy aprobados. Se confirmó que un `500` no controlado no recibe estas cabeceras.
+- Panel de plataforma: 17 pruebas backend de panel, RBAC y autorización aprobadas
+  en PostgreSQL aislado; 11 pruebas frontend dirigidas, build, ESLint, Ruff y
+  mypy aprobados. Revisión visual en escritorio y móvil con datos simulados;
+  sin desbordamiento horizontal en las pantallas revisadas.
+- Registro de organizaciones: 17 pruebas backend de registro y RBAC en PostgreSQL
+  aislado; migración aplicada, revertida y reaplicada, `alembic check`, Ruff y
+  mypy aprobados. 12 pruebas frontend dirigidas, build y ESLint aprobados.
+- Restricción de plataforma: 21 pruebas backend de panel, RBAC y autorización
+  aprobadas en PostgreSQL aislado; 13 pruebas frontend dirigidas, build, ESLint,
+  Ruff y mypy aprobados. Las pruebas no sustituyen la validación futura de RLS.
+- El 2026-12-09 se creó y restauró un respaldo lógico en PostgreSQL 16 aislado con datos sintéticos, utilizando `pg_dump` y `pg_restore` 16. Se verificaron la versión Alembic, recuentos de préstamos, pagos, distribuciones de pago y auditoría, un abono parcial y su saldo, así como acceso del propietario y aislamiento entre prestatarios mediante el cliente de pruebas de la API. Una primera restauración con herramientas 17 falló por `transaction_timeout`; se verificó que el destino seguía vacío y se repitió con herramientas 16.
+- Esta prueba no verifica la automatización, el almacenamiento externo, la duración de recuperación, un respaldo operativo ni el despliegue real. Sigue pendiente una restauración del respaldo operativo en un destino aislado cuando esté configurado.

@@ -1,0 +1,1 @@
+"""AppCredito backend application package."""

@@ -1,0 +1,7 @@
+Alembic migrations for AppCredito.
+
+Commands (run from backend/):
+
+  alembic revision --autogenerate -m "message"
+  alembic upgrade head
+  alembic downgrade -1
