@@ -72,8 +72,8 @@ RLS utiliza el rol restringido `kapita_app` y un contexto autenticado por
 transacción. Las migraciones y el seed requieren una conexión privilegiada
 separada, que no debe utilizar la API. Las pruebas locales cubren aislamiento
 entre organizaciones y denegación de datos financieros al superadministrador.
-La migración se aplicó en staging, pero falta comprobar allí el acceso de la
-aplicación y el aislamiento con datos de prueba. Ver [RLS](../rls.md).
+Las migraciones RLS se aplicaron en staging y se verificó el rol restringido;
+falta comprobar allí el aislamiento con datos de prueba. Ver [RLS](../rls.md).
 
 En el entorno local, con respaldo confirmado y autorización del propietario,
 se aplicaron las migraciones `0e84c2d74b19` y `91d5b7f438a1` y se verificó
@@ -89,10 +89,16 @@ identidad, cambiar la contraseña, renovar o cerrar la sesión hasta completar e
 cambio; el cambio revoca las sesiones y exige iniciar sesión nuevamente. El seed
 no modifica la contraseña ni el estado de cuentas ya existentes. La migración
 conserva las cuentas existentes sin obligarlas a cambiar su contraseña.
+Esta migración se aplicó también en Supabase staging. Allí se creó un único
+administrador y se verificaron mediante la API el login, la obligación de cambiar
+la contraseña antes de entrar al panel y la revocación del token de refresco.
+La prueba se realizó con el cliente de pruebas local conectado a staging, no
+con una aplicación desplegada. Falta que el propietario cambie la contraseña
+temporal y se verifique el acceso posterior.
 
-**No está listo para producción:** siguen pendientes el alta segura de la
-cuenta inicial en staging, las pruebas de la aplicación y del aislamiento en
-staging y una restauración de respaldo verificada.
+**No está listo para producción:** siguen pendientes el cambio de contraseña
+del administrador de staging, las pruebas de la aplicación y del aislamiento
+entre organizaciones en staging y una restauración de respaldo verificada.
 
 ## Límite de intentos de login
 
