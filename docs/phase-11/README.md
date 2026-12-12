@@ -176,6 +176,44 @@ requiere protección complementaria en el proxy y monitoreo.
 
 Esta es una guía de preparación, no un despliegue realizado. Requiere un repositorio conectado a Render, un proyecto PostgreSQL, acceso administrativo, revisión legal en Bolivia y autorización específica del propietario. El repo incluye `render.yaml` y una guía paso a paso para staging con solo el administrador en [Despliegue de staging](render-staging-deploy.md).
 
+### Servicio único con Docker
+
+Para servir frontend y API desde un solo Web Service, crear manualmente en
+Render un servicio **Docker** conectado al repositorio, con la raíz del
+repositorio como directorio y `Dockerfile` como ruta del Dockerfile. Elegir el
+plan Free solo para una demo no crítica. La imagen compila el frontend con
+`VITE_API_BASE_URL=/api/v1`, sirve sus archivos desde FastAPI y escucha en
+`$PORT`. No definir un comando de inicio que reemplace el de la imagen.
+
+Variables del servicio:
+
+| Variable | Valor |
+|---|---|
+| `APP_ENV` | `production` |
+| `APP_DEBUG` | `false` |
+| `DATABASE_ECHO` | `false` |
+| `LOGIN_RATE_LIMIT_ENABLED` | `true` |
+| `DATABASE_URL` | URI TLS del rol restringido `kapita_app`, no la URI administradora |
+| `JWT_SECRET_KEY` | Secreto único y aleatorio de al menos 32 caracteres |
+| `CORS_ORIGINS` | URL HTTPS exacta del propio servicio, sin barra final |
+
+Render proporciona `PORT`; `FRONTEND_DIST_DIR` viene configurada en la imagen.
+No se necesita `VITE_API_BASE_URL` en el panel para esta imagen: se fija al
+compilar. La validación de producción aún exige un origen HTTPS en
+`CORS_ORIGINS`, incluso cuando frontend y API comparten dominio.
+
+Ejecutar migraciones y seed por separado antes de usar una base nueva: el
+arranque de producción no los ejecuta. No poner `MIGRATION_DATABASE_URL` ni
+credenciales administrativas en el servicio permanente. La demo pública exige
+una base independiente con datos sintéticos y una cuenta viewer; no apuntarla
+al staging existente.
+
+La imagen se verificó localmente con `/`, un recurso JS y
+`/api/v1/health`, sin conectarse a una base. Esto no valida login, RLS ni
+despliegue en Render. El `render.yaml` existente sigue describiendo **dos**
+servicios: no sincronizar ese Blueprint esperando obtener un servicio único ni
+eliminar servicios existentes sin revisar su uso.
+
 ### Alcance de la demo pública
 
 El 2026-12-12 el propietario autorizó avanzar con una demo pública que use solo
@@ -190,6 +228,8 @@ alrededor de un minuto en reactivarse. Se admite solo como demo no crítica con
 datos sintéticos, sin garantía del RTO. Antes de configurar servicios en el
 panel, confirmar explícitamente el plan Free para evitar crear recursos con
 costo. Nunca apuntar el servicio demo a la base de staging ni a producción.
+
+La siguiente alternativa usa dos servicios separados:
 
 1. Preparar una base de datos de pruebas independiente; obtener su conexión PostgreSQL de Supabase con TLS y credenciales de acceso apropiadas. Usar `postgresql+psycopg://` en `DATABASE_URL`. No publicar contraseñas en código ni enviarlas por chat.
 2. Ejecutar por separado las migraciones y el seed con `MIGRATION_DATABASE_URL` y las credenciales de administrador únicamente durante el bootstrap, tras verificar el destino y un respaldo apropiado. Retirar esas credenciales después. Preparar un Web Service con directorio raíz `backend`, Python 3.12 y build `pip install .`. Configurar el inicio como `sh entrypoint.sh uvicorn app.main:app --host 0.0.0.0 --port "$PORT"`. En producción el entrypoint no aplica migraciones ni seed.

@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     app_env: str = Field(default="development", alias="APP_ENV")
     app_debug: bool = Field(default=False, alias="APP_DEBUG")
     api_v1_prefix: str = "/api/v1"
+    frontend_dist_dir: str | None = Field(default=None, alias="FRONTEND_DIST_DIR")
 
     database_url: str = Field(
         default="postgresql+psycopg://appcredito:appcredito@db:5432/appcredito",
