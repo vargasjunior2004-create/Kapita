@@ -175,6 +175,14 @@ export interface PlatformOrganization {
   created_at: string;
 }
 
+export interface LenderProfile {
+  id: string;
+  name: string;
+  slug: string;
+  status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+  created_at: string;
+}
+
 export interface OrganizationRegistration {
   name: string;
   slug: string;
@@ -707,6 +715,17 @@ export function setOrganizationStatus(id: string, status: 'ACTIVE' | 'SUSPENDED'
   return request<Pick<PlatformOrganization, 'id' | 'name' | 'slug' | 'status' | 'created_at'>>(`/lenders/${id}/status`, {
     method: 'PATCH',
     body: JSON.stringify({ status }),
+  });
+}
+
+export function getLenderProfile() {
+  return request<LenderProfile>('/lenders/me');
+}
+
+export function updateLenderName(name: string) {
+  return request<LenderProfile>('/lenders/me', {
+    method: 'PATCH',
+    body: JSON.stringify({ name }),
   });
 }
 

@@ -93,6 +93,17 @@ class LenderStatusUpdate(BaseModel):
     status: LenderStatus
 
 
+class LenderNameUpdate(BaseModel):
+    """Rename the organization of the authenticated lender owner."""
+
+    name: str = Field(min_length=2, max_length=255)
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        return normalize_full_name(value)
+
+
 class OwnerSummary(BaseModel):
     """Owner account created with a tenant."""
 

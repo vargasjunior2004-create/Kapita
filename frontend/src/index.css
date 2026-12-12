@@ -1768,6 +1768,12 @@ a {
   font-weight: 400;
 }
 
+.field input[readonly] {
+  color: var(--muted);
+  background: #f1f5f3;
+  cursor: default;
+}
+
 .field textarea {
   resize: vertical;
 }

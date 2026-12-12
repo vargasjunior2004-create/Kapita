@@ -178,7 +178,9 @@ el faltante exige justificación y no se confirma hasta completarlo. No se crean
 deudas por las entregas. El detalle muestra quién registró cada entrega y quién confirmó
 la recepción; si una cuenta no tiene nombre, muestra su correo. Ver [estado y límites](docs/roadmap-status.md).
 Cada usuario puede cambiar su contraseña desde la opción junto a su cuenta; todas sus
-sesiones se cierran y debe ingresar nuevamente.
+sesiones se cierran y debe ingresar nuevamente. El propietario de la organización también
+puede editar el nombre visible desde **Configuración**; el identificador usado en el login
+no cambia.
 
 ### Interfaz operativa (Fase 9)
 
