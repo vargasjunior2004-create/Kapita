@@ -2,7 +2,7 @@
 
 ## Estado
 
-Autorizada e iniciada el 2026-12-05. No se ha desplegado Kapita ni se ha probado la restauración de un respaldo operativo. El 2026-12-10 se ejecutaron localmente la matriz de aislamiento entre organizaciones y un simulacro automatizado de respaldo/restauración con 78 verificaciones aprobadas. El 2026-12-12 se validó el aislamiento en staging mediante una base temporal eliminada al terminar; no se hizo allí un dump/restore. Siguen pendientes los controles y decisiones previos a producción. Ver [Validación de aislamiento y respaldo](isolation-and-backup-validation.md).
+Autorizada e iniciada el 2026-12-05. No se ha desplegado Kapita ni se ha probado la restauración de un respaldo operativo. El 2026-12-10 se ejecutaron localmente la matriz de aislamiento entre organizaciones y un simulacro automatizado de respaldo/restauración con 78 verificaciones aprobadas. El 2026-12-12 se validó el aislamiento en staging mediante una base temporal eliminada al terminar; no se hizo allí un dump/restore. Ese mismo día se respaldó con `pg_dump` y se migró staging a `c6a9d8e13f42`, conservando su único admin. Siguen pendientes los controles y decisiones previos a producción. Ver [Validación de aislamiento y respaldo](isolation-and-backup-validation.md).
 
 ## Protecciones implementadas
 
@@ -92,9 +92,10 @@ La migración y el flujo de consulta pasaron 28 pruebas dirigidas con PostgreSQL
 local aislado. La interfaz se validó desde una instalación limpia con `npm ci`
 y el lockfile, usando el Dockerfile de producción con Node 20.20.2: build,
 ESLint y 42 pruebas aprobaron; `npm audit` reportó 0 vulnerabilidades. Esta
-migración no está aplicada en staging ni en un proyecto Supabase demo. Aún no se
-ha creado una cuenta viewer ni una semilla de datos sintéticos, y no se ha
-desplegado la interfaz.
+migración se aplicó en staging el 2026-12-12, previo respaldo lógico verificado,
+tras lo cual staging quedó en `c6a9d8e13f42` con su único administrador y sin
+organizaciones. Aún no se ha creado una cuenta viewer ni una semilla de datos
+sintéticos, y no se ha desplegado la interfaz.
 
 ### Validación local de aislamiento y respaldo (2026-12-10)
 
@@ -173,7 +174,7 @@ requiere protección complementaria en el proxy y monitoreo.
 
 ## Preparación de Render y Supabase
 
-Esta es una guía de preparación, no un despliegue realizado. Requiere un repositorio conectado a Render, un proyecto PostgreSQL, acceso administrativo, revisión legal en Bolivia y autorización específica del propietario.
+Esta es una guía de preparación, no un despliegue realizado. Requiere un repositorio conectado a Render, un proyecto PostgreSQL, acceso administrativo, revisión legal en Bolivia y autorización específica del propietario. El repo incluye `render.yaml` y una guía paso a paso para staging con solo el administrador en [Despliegue de staging](render-staging-deploy.md).
 
 ### Alcance de la demo pública
 

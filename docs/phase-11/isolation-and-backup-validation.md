@@ -75,6 +75,21 @@ Esta ejecución valida el aislamiento con el PostgreSQL gestionado de staging,
 pero no es un despliegue en Render, no prueba un respaldo operativo y no autoriza
 el uso de datos reales.
 
+### Respaldo y migración de staging (2026-12-12)
+
+Antes de aplicar la migración pendiente se generó un respaldo lógico con
+`pg_dump` 17.12 (formato custom, sin propietario ni ACL) contra PostgreSQL
+17.12: **471 KB, 789 entradas verificadas** con `pg_restore --list`. Luego se
+aplicó `alembic upgrade head` y staging quedó en `c6a9d8e13f42`.
+
+Verificación posterior: 90 políticas restrictivas del viewer, función
+`kapita_read_only` presente, 1 administrador (`must_change_password=true`),
+0 organizaciones, 0 prestatarios, 0 préstamos y 0 pagos. El rol `kapita_app`
+conectó con `sslmode=require` y, sin contexto RLS, no vio usuarios ni préstamos.
+Una prueba de login contra staging con la aplicación real respondió `200`; el
+panel de plataforma respondió `403` por el cambio de contraseña pendiente, como
+se espera. El respaldo se conservó fuera del repositorio.
+
 ## 2. Simulacro de respaldo y restauración
 
 ### Automatización añadida

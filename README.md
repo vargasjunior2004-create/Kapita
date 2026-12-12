@@ -126,6 +126,7 @@ Kapita (capital y crecimiento) es una plataforma web para digitalizar la gestió
 
 - [Endurecimiento, respaldos y preparación de despliegue](docs/phase-11/README.md)
 - [Validación de aislamiento y respaldo (2026-12-10)](docs/phase-11/isolation-and-backup-validation.md)
+- [Despliegue de staging en Render + Supabase](docs/phase-11/render-staging-deploy.md)
 
 ## Ejecución local (Fase 2)
 

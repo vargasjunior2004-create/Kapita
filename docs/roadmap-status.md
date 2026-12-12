@@ -148,6 +148,7 @@ Kapita (capital y crecimiento) es una plataforma web para digitalizar préstamos
 - **Validación inicial:** 90 pruebas backend aprobadas, Ruff y mypy; build, lint y prueba frontend aprobados.
 - **Alcance demo (2026-12-12):** el propietario autorizó una demo pública exclusivamente con datos sintéticos, confirmó Supabase Free y fijó un objetivo RTO de hasta 4 horas. El plan de Render no está confirmado y el RTO no se ha probado. Render Free puede suspenderse por inactividad. Supabase Free no ofrece respaldos automáticos nativos; no se deben admitir datos reales hasta resolver respaldos y completar las revisiones previas.
 - **Rol de demo LENDER_VIEWER:** la migración `c6a9d8e13f42` agrega políticas RLS restrictivas que bloquean INSERT/UPDATE/DELETE cuando la API establece `app.read_only=true`; el backend admite al viewer en endpoints de consulta y rechaza métodos HTTP de escritura. La interfaz separa el resumen, préstamos y prestatarios en una vista sin controles de modificación e indica que la instancia debe contener solo datos sintéticos. La suite backend completa y 28 pruebas PostgreSQL dirigidas, la suite frontend, build y ESLint aprobaron localmente. La migración aún no se ha aplicado en staging ni en un proyecto demo; tampoco existen todavía la cuenta ni los datos sintéticos públicos.
+- **Despliegue staging preparado (2026-12-12):** `render.yaml` define la API y el Static Site; `docs/phase-11/render-staging-deploy.md` documenta el paso a paso contra Supabase staging con el único administrador. Staging se respaldó y migró a `c6a9d8e13f42`; conserva 1 admin y 0 organizaciones. Los servicios de Render aún no se crearon.
 - **Reproducibilidad frontend (2026-12-12):** validada desde una copia limpia con `npm ci` y el `package-lock.json`, usando el Dockerfile de producción y Node 20.20.2. Build, ESLint y las **42 pruebas frontend** aprobaron; `npm audit` reportó 0 vulnerabilidades.
 - **Pendiente:** preparar las cuentas/datos sintéticos de demostración, definir RPO y almacenamiento, validar el objetivo RTO de 4 horas, completar controles técnicos y revisión legal, y obtener autorización específica para desplegar.
 - **Detalle:** `docs/phase-11/README.md`.
@@ -340,6 +341,6 @@ Kapita (capital y crecimiento) es una plataforma web para digitalizar préstamos
 - La lógica backend de pagos, reversiones, saldo a favor y condonaciones está implementada; la interfaz operativa correspondiente está en la Fase 9.
 - PostgreSQL local del contenedor usa actualmente el puerto **55432** porque el puerto 5432 del host está ocupado; `POSTGRES_PORT` permite configurarlo.
 - `JWT_SECRET_KEY` debe ser fuerte y distinto del valor de desarrollo; en producción el backend falla si se conserva el valor inseguro.
-- La migración head local es **`c6a9d8e13f42`**; staging aún está en
-  `f4a2d9c6e381` y requiere una aplicación controlada de la nueva migración.
+- La migración head local y de staging es **`c6a9d8e13f42`**. Staging se
+  respaldó con `pg_dump` y migró el 2026-12-12 conservando su único admin.
 - Fases 7, 8, 9 y 10 aprobadas por el propietario. Fase 11 autorizada y en desarrollo; el despliegue real requiere autorización específica.
