@@ -27,7 +27,8 @@ RLS_INFO_KEY = "rls_context"
 
 _SET_CONTEXT = text(
     "SELECT set_config('app.mode', :mode, true), set_config('app.user_id', :user_id, true), "
-    "set_config('app.lender_id', :lender_id, true), set_config('app.role', :role, true)"
+    "set_config('app.lender_id', :lender_id, true), set_config('app.role', :role, true), "
+    "set_config('app.read_only', :read_only, true)"
 )
 
 
@@ -39,6 +40,7 @@ class RlsContext:
     user_id: UUID | None = None
     lender_id: UUID | None = None
     role: str | None = None
+    read_only: bool = False
 
 
 def _apply_context(connection: Connection, context: RlsContext) -> None:
@@ -51,6 +53,7 @@ def _apply_context(connection: Connection, context: RlsContext) -> None:
             "user_id": str(context.user_id) if context.user_id else "",
             "lender_id": str(context.lender_id) if context.lender_id else "",
             "role": context.role or "",
+            "read_only": "true" if context.read_only else "false",
         },
     )
 

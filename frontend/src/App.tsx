@@ -30,6 +30,7 @@ import { CashSettlements } from './CashSettlements';
 import { CollectorDashboard, CollectorsWorkspace } from './Collectors';
 import { ReportsWorkspace } from './Reports';
 import { BorrowerPortal } from './BorrowerPortal';
+import { LenderViewer } from './LenderViewer';
 import { PlatformWorkspace } from './Platform';
 import {
   BorrowersWorkspace,
@@ -119,6 +120,7 @@ function PasswordSettings({ onChanged, required = false }: { onChanged: () => vo
 }
 
 function initialSection(user: UserSummary): Section {
+  if (user.roles.includes('LENDER_VIEWER')) return 'dashboard';
   if (user.roles.includes('PLATFORM_ADMIN')) return 'platform_dashboard';
   if (user.roles.includes('BORROWER')) return 'portal';
   return 'dashboard';
@@ -261,10 +263,11 @@ function Workspace({
   onPasswordChanged: () => void;
 }) {
   const isOwner = user.roles.includes('LENDER_OWNER');
+  const isViewer = user.roles.includes('LENDER_VIEWER');
   const isPlatformAdmin = user.roles.includes('PLATFORM_ADMIN');
   const isCollector = user.roles.includes('COLLECTOR');
   const isBorrower = user.roles.includes('BORROWER');
-  const canOperate = isOwner || isCollector;
+  const canOperate = !isViewer && (isOwner || isCollector);
   const [section, setSection] = useState<Section>(initialSection(user));
   const [selectedLoanId, setSelectedLoanId] = useState<string | null>(null);
   const [loanHistory, setLoanHistory] = useState(false);
@@ -293,7 +296,9 @@ function Workspace({
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [menuOpen]);
 
-  const navigation: Section[] = isPlatformAdmin
+  const navigation: Section[] = isViewer
+    ? ['dashboard', 'portfolio', 'borrowers']
+    : isPlatformAdmin
     ? ['platform_dashboard', 'platform_organizations', 'platform_accounts', 'platform_audit', 'security']
     : isOwner
     ? ['dashboard', 'borrowers', 'portfolio', 'collectors', 'collections', 'cash', 'reports']
@@ -408,12 +413,14 @@ function Workspace({
         </nav>
         <div className="rail-bottom">
           <span className="tenant-marker" aria-hidden="true">
-            {isPlatformAdmin ? 'A' : isBorrower ? 'P' : isCollector ? 'C' : 'L'}
+            {isViewer ? 'V' : isPlatformAdmin ? 'A' : isBorrower ? 'P' : isCollector ? 'C' : 'L'}
           </span>
           <div className="account-copy">
             <strong>{displayName}</strong>
             <small>
-              {isOwner
+              {isViewer
+                ? 'Solo consulta'
+                : isOwner
                 ? 'Prestamista'
                 : isCollector
                   ? 'Cobrador'
@@ -422,10 +429,12 @@ function Workspace({
                     : 'Administrador'}
             </small>
           </div>
-          <button className="account-security" onClick={() => navigate('security')} type="button">
-            <KeyRound aria-hidden="true" size={16} />
-            <span className="rail-text">Cambiar contraseña</span>
-          </button>
+          {!isViewer && (
+            <button className="account-security" onClick={() => navigate('security')} type="button">
+              <KeyRound aria-hidden="true" size={16} />
+              <span className="rail-text">Cambiar contraseña</span>
+            </button>
+          )}
           <button
             className="logout-button"
             onClick={handleLogout}
@@ -451,7 +460,7 @@ function Workspace({
               <span aria-hidden="true">☰</span>
               Menú
             </button>
-            <span className="topline-label">{isPlatformAdmin ? 'KAPITA / PLATAFORMA' : 'KAPITA / OPERACIONES'}</span>
+            <span className="topline-label">{isViewer ? 'KAPITA / DEMO' : isPlatformAdmin ? 'KAPITA / PLATAFORMA' : 'KAPITA / OPERACIONES'}</span>
             <span className="topline-separator">/</span>
             <span>{selectedLoanId ? 'Detalle del préstamo' : sectionLabels[section]}</span>
           </div>
@@ -505,6 +514,8 @@ function Workspace({
             <PlatformWorkspace key={section} view="audit" />
           ) : section === 'security' ? (
             <PasswordSettings onChanged={onPasswordChanged} />
+          ) : section === 'dashboard' && isViewer ? (
+            <LenderViewer refreshKey={refreshKey} section="dashboard" />
           ) : section === 'dashboard' && isOwner ? (
             <OperationsDashboard refreshKey={refreshKey} />
           ) : section === 'dashboard' && isCollector ? (
@@ -521,8 +532,12 @@ function Workspace({
               onOpenLoan={openLoan}
               refreshKey={refreshKey}
             />
+          ) : section === 'portfolio' && isViewer ? (
+            <LenderViewer refreshKey={refreshKey} section="portfolio" />
           ) : section === 'borrowers' && isOwner ? (
             <BorrowersWorkspace refreshKey={refreshKey} />
+          ) : section === 'borrowers' && isViewer ? (
+            <LenderViewer refreshKey={refreshKey} section="borrowers" />
           ) : section === 'collectors' && isOwner ? (
             <CollectorsWorkspace onCash={(collectorId) => { navigate('cash'); setCashCollectorId(collectorId); }} />
           ) : section === 'cash' && canOperate ? (

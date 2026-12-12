@@ -12,6 +12,7 @@ from app.services.accounts import normalize_email
 ROLE_NAMES: dict[RoleCode, str] = {
     RoleCode.PLATFORM_ADMIN: "Administrador de plataforma",
     RoleCode.LENDER_OWNER: "Prestamista",
+    RoleCode.LENDER_VIEWER: "Solo consulta",
     RoleCode.COLLECTOR: "Cobrador",
     RoleCode.BORROWER: "Prestatario",
 }

@@ -113,7 +113,7 @@ PLATFORM_ADMIN_FULL_NAME=Administrador de plataforma
 
 El entrypoint ejecuta `alembic upgrade head` y `python -m app.db.seed` antes de iniciar la API. El seed:
 
-- crea los cuatro roles si faltan;
+- crea los cinco roles si faltan, incluido `LENDER_VIEWER` para demos sintéticas de solo consulta;
 - crea el admin plataforma solo si el correo no existe;
 - no sobrescribe la contraseña de una cuenta existente.
 

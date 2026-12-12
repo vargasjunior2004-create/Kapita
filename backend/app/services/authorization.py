@@ -29,9 +29,9 @@ def ensure_collector_loan_access(
     loan_id: UUID,
     loan_lender_id: UUID,
 ) -> None:
-    """Owners see their portfolio; collectors only see actively assigned loans."""
+    """Owners and viewers see their portfolio; collectors see assigned loans."""
     ensure_lender_scope(identity, loan_lender_id)
-    if identity.is_lender_owner:
+    if identity.is_lender_owner or identity.is_lender_viewer:
         return
     if RoleCode.COLLECTOR not in identity.roles:
         raise HTTPException(
@@ -63,7 +63,7 @@ def ensure_collector_borrower_access(
 ) -> None:
     """Collectors see only borrowers tied to one of their active loan assignments."""
     ensure_lender_scope(identity, borrower_lender_id)
-    if identity.is_lender_owner:
+    if identity.is_lender_owner or identity.is_lender_viewer:
         return
     if RoleCode.COLLECTOR not in identity.roles:
         raise HTTPException(

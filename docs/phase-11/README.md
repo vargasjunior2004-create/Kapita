@@ -2,7 +2,7 @@
 
 ## Estado
 
-Autorizada e iniciada el 2026-12-05. No se ha desplegado Kapita ni se ha probado la restauración de un respaldo operativo. Antes de usar datos reales se requieren los controles y decisiones pendientes de esta guía.
+Autorizada e iniciada el 2026-12-05. No se ha desplegado Kapita ni se ha probado la restauración de un respaldo operativo. El 2026-12-10 se ejecutaron localmente la matriz de aislamiento entre organizaciones y un simulacro automatizado de respaldo/restauración con 78 verificaciones aprobadas. El 2026-12-12 se validó el aislamiento en staging mediante una base temporal eliminada al terminar; no se hizo allí un dump/restore. Siguen pendientes los controles y decisiones previos a producción. Ver [Validación de aislamiento y respaldo](isolation-and-backup-validation.md).
 
 ## Protecciones implementadas
 
@@ -72,8 +72,53 @@ RLS utiliza el rol restringido `kapita_app` y un contexto autenticado por
 transacción. Las migraciones y el seed requieren una conexión privilegiada
 separada, que no debe utilizar la API. Las pruebas locales cubren aislamiento
 entre organizaciones y denegación de datos financieros al superadministrador.
-Las migraciones RLS se aplicaron en staging y se verificó el rol restringido;
-falta comprobar allí el aislamiento con datos de prueba. Ver [RLS](../rls.md).
+Las migraciones RLS se aplicaron en staging y se verificó el rol restringido.
+El 2026-12-12 también se comprobó el aislamiento entre dos organizaciones con
+datos sintéticos en una base temporal de staging, que se eliminó al finalizar.
+La base principal, la cuenta del administrador y la contraseña de `kapita_app`
+no se modificaron. Ver [RLS](../rls.md) y [Validación de aislamiento y
+respaldo](isolation-and-backup-validation.md).
+
+## Rol de demostración de solo lectura
+
+Se agregó el rol `LENDER_VIEWER` para la demo pública con datos exclusivamente
+sintéticos. Puede consultar el resumen, los préstamos y los prestatarios de su
+organización; la interfaz dedicada no ofrece operaciones de escritura y señala
+que la instancia debe contener únicamente datos sintéticos. El backend limita al rol a métodos seguros y la
+migración `c6a9d8e13f42` agrega políticas RLS restrictivas para denegar
+INSERT/UPDATE/DELETE con `app.read_only=true`.
+
+La migración y el flujo de consulta pasaron 28 pruebas dirigidas con PostgreSQL
+local aislado. La interfaz se validó desde una instalación limpia con `npm ci`
+y el lockfile, usando el Dockerfile de producción con Node 20.20.2: build,
+ESLint y 42 pruebas aprobaron; `npm audit` reportó 0 vulnerabilidades. Esta
+migración no está aplicada en staging ni en un proyecto Supabase demo. Aún no se
+ha creado una cuenta viewer ni una semilla de datos sintéticos, y no se ha
+desplegado la interfaz.
+
+### Validación local de aislamiento y respaldo (2026-12-10)
+
+La suite incorpora `backend/tests/test_isolation_matrix.py`, que usa dos
+organizaciones y prueba con identificadores ajenos los endpoints de prestatarios,
+préstamos, pagos, condonaciones, reversiones, asignaciones, calendario, reportes,
+portal y administración de usuarios. La suite completa aprobó **170 pruebas** en
+PostgreSQL aislado; 62 de ellas cubren aislamiento, RBAC, autorización, arqueos,
+cobranzas y reportes. Ruff y mypy también aprobaron.
+
+El simulacro `scripts/backup_restore_drill.sh` crea una base origen descartable,
+la migra, siembra datos con la capa de servicios real, genera un respaldo custom,
+lo restaura en una base aislada y verifica revisión Alembic, 30 tablas,
+invariantes financieras, RLS, permisos del rol restringido y acceso por API.
+El 2026-12-10 aprobó **78 verificaciones, 0 fallas, en 28 segundos**. Se repitió
+el 2026-12-12 después de endurecer la limpieza de bases temporales: **78
+verificaciones, 0 fallas, en 39 segundos**; se confirmó la eliminación de
+ambas bases. Después de agregar el viewer se volvió a ejecutar con la revisión
+`c6a9d8e13f42`: **78 verificaciones, 0 fallas, 30 tablas, en 52 segundos**;
+también se confirmó la eliminación de las bases y del dump. El detalle, los
+comandos y los límites están en
+[Validación de aislamiento y respaldo](isolation-and-backup-validation.md).
+
+Este resultado es local. No reemplaza la restauración de un respaldo operativo.
 
 En el entorno local, con respaldo confirmado y autorización del propietario,
 se aplicaron las migraciones `0e84c2d74b19` y `91d5b7f438a1` y se verificó
@@ -96,9 +141,10 @@ La prueba se realizó con el cliente de pruebas local conectado a staging, no
 con una aplicación desplegada. Falta que el propietario cambie la contraseña
 temporal y se verifique el acceso posterior.
 
-**No está listo para producción:** siguen pendientes el cambio de contraseña
-del administrador de staging, las pruebas de la aplicación y del aislamiento
-entre organizaciones en staging y una restauración de respaldo verificada.
+**No está listo para producción con datos reales:** siguen pendientes el cambio
+de contraseña del administrador de staging, resolver y restaurar respaldos
+operativos, definir el RPO y verificar el objetivo RTO de 4 horas. La demo
+autorizada debe usar solo datos sintéticos.
 
 ## Límite de intentos de login
 
@@ -129,6 +175,21 @@ requiere protección complementaria en el proxy y monitoreo.
 
 Esta es una guía de preparación, no un despliegue realizado. Requiere un repositorio conectado a Render, un proyecto PostgreSQL, acceso administrativo, revisión legal en Bolivia y autorización específica del propietario.
 
+### Alcance de la demo pública
+
+El 2026-12-12 el propietario autorizó avanzar con una demo pública que use solo
+datos sintéticos; no se deben cargar prestatarios, préstamos ni credenciales
+reales. El objetivo declarado es RTO de hasta 4 horas, todavía sin prueba de
+recuperación en Render/Supabase. El propietario confirmó Supabase Free; el plan
+de Render aún no está confirmado.
+
+Render advierte que sus instancias Free no son apropiadas para aplicaciones de
+producción: el Web Service se suspende tras 15 minutos sin tráfico y tarda
+alrededor de un minuto en reactivarse. Se admite solo como demo no crítica con
+datos sintéticos, sin garantía del RTO. Antes de configurar servicios en el
+panel, confirmar explícitamente el plan Free para evitar crear recursos con
+costo. Nunca apuntar el servicio demo a la base de staging ni a producción.
+
 1. Preparar una base de datos de pruebas independiente; obtener su conexión PostgreSQL de Supabase con TLS y credenciales de acceso apropiadas. Usar `postgresql+psycopg://` en `DATABASE_URL`. No publicar contraseñas en código ni enviarlas por chat.
 2. Ejecutar por separado las migraciones y el seed con `MIGRATION_DATABASE_URL` y las credenciales de administrador únicamente durante el bootstrap, tras verificar el destino y un respaldo apropiado. Retirar esas credenciales después. Preparar un Web Service con directorio raíz `backend`, Python 3.12 y build `pip install .`. Configurar el inicio como `sh entrypoint.sh uvicorn app.main:app --host 0.0.0.0 --port "$PORT"`. En producción el entrypoint no aplica migraciones ni seed.
 3. Configurar como variables privadas del servicio `APP_ENV=production`, `APP_DEBUG=false`, `DATABASE_ECHO=false`, `DATABASE_URL` del rol restringido, `JWT_SECRET_KEY` único y aleatorio de al menos 32 caracteres, y `CORS_ORIGINS` con los orígenes HTTPS exactos del frontend, separados por comas y sin `/` final. No poner la conexión propietaria ni credenciales de bootstrap en el servicio de API permanente.
@@ -139,7 +200,11 @@ Referencias: [Render FastAPI](https://render.com/docs/deploy-fastapi), [Render S
 
 ## Respaldo y restauración
 
-El propietario eligió realizar un respaldo cada 7 días y conservarlo 30 días. Esta frecuencia puede implicar perder hasta 7 días de operaciones desde el último respaldo exitoso; una falla de respaldo puede ampliar ese plazo. Aún no se ha configurado automatización ni se han definido los objetivos RPO/RTO.
+La política previamente elegida fue respaldar cada 7 días y conservarlos 30 días; eso puede implicar perder hasta 7 días de operaciones desde el último respaldo exitoso. El 2026-12-12 el propietario confirmó Supabase Free y preferencia por respaldos nativos, y autorizó una demo pública solo con datos sintéticos. Supabase Free no ofrece respaldos automáticos nativos. El RTO declarado para la demo es de hasta 4 horas, pero no se ha probado.
+
+Según la [documentación vigente de Supabase](https://supabase.com/docs/guides/platform/backups), los respaldos automáticos diarios están disponibles en planes Pro, Team y Enterprise, con retenciones de 7, 14 y hasta 30 días, respectivamente. El plan Free requiere exportaciones regulares propias. Las copias nativas tampoco contienen las contraseñas de roles personalizados ni los objetos binarios de Storage. Antes de aceptar datos reales se debe cambiar a un plan que cumpla la retención aprobada o autorizar y probar una copia externa cifrada.
+
+El simulacro local `scripts/backup_restore_drill.sh` automatiza la creación de datos sintéticos, el dump, la restauración y la verificación. El 2026-12-10 aprobó 78 verificaciones en 28 segundos sobre 30 tablas, incluida la revisión `f4a2d9c6e381`, invariantes financieras, RLS y acceso por API. Es una prueba repetible del procedimiento, no un respaldo operativo ni una automatización programada. Ver [Validación de aislamiento y respaldo](isolation-and-backup-validation.md).
 
 Los respaldos contienen datos sensibles: almacenarlos cifrados fuera del servidor, limitar accesos y verificar su integridad. Un archivo generado no demuestra que pueda restaurarse.
 
@@ -164,13 +229,21 @@ Procedimiento orientativo para la base de Kapita con herramientas PostgreSQL com
 
 4. Verificar versión Alembic, recuentos, saldos financieros, auditoría y acceso por rol usando una instancia de pruebas conectada al destino. Registrar fecha, resultado y duración; custodiar o eliminar la copia de prueba según la política aprobada. El archivo y el destino requieren protección equivalente a producción.
 
+El procedimiento anterior usa `--no-acl`, por lo que **no restaura los `GRANT`
+del rol de ejecución**. Después de restaurar hay que reaplicar los permisos de
+`kapita_app` o ejecutar el paso de permisos correspondiente; de lo contrario la
+API no podrá leer las tablas. El simulacro local conserva las ACL (usa
+`--no-owner` sin `--no-acl`) para verificar la restauración completa.
+
 El dump lógico anterior no respalda roles globales ni sus contraseñas; documentar y probar su recreación por separado. Para Supabase comprobar las limitaciones y permisos del proyecto y las herramientas compatibles; la documentación oficial indica que los planes gratuitos deben exportar regularmente y conservar copias externas. La disponibilidad y retención de respaldos del proveedor dependen del plan.
 
 ## Pendientes antes de producción
 
-- Definir RPO/RTO y almacenamiento de copias; configurar el respaldo cada 7 días con retención de 30 días, y ejecutar y documentar una restauración aislada.
+- La demo pública solo puede usar datos sintéticos. Supabase Free no ofrece copias nativas automáticas; no usar datos reales sin cambiar de plan o autorizar, configurar y probar copias externas.
+- Verificar que la demo cumple el objetivo RTO de 4 horas; Render Free no ofrece garantía de ese objetivo.
+- Definir RPO y almacenamiento de copias; verificar el objetivo RTO de 4 horas; configurar el respaldo cada 7 días con retención de 30 días y ejecutar la restauración del respaldo **operativo** en un destino aislado antes de habilitar datos reales.
 - Aplicar protección adicional contra ataques distribuidos, evaluar protección ante XSS y gestión de sesiones: actualmente los tokens se almacenan en `sessionStorage`.
-- Completar revisión de seguridad, manejo de secretos, monitoreo, alertas, recuperación y dependencias; validar aislamiento en PostgreSQL real.
+- Completar revisión de seguridad, manejo de secretos, monitoreo, alertas, recuperación y dependencias.
 - Confirmar configuración de TLS, permisos de base, restricciones de red, plan y límites de Render/Supabase.
 - Obtener revisión legal y autorización explícita antes de desplegar o usar información real.
 
@@ -195,4 +268,6 @@ Como ampliación de interfaz, se habilitó la edición y cambio de estado de pre
   aprobadas en PostgreSQL aislado; 13 pruebas frontend dirigidas, build, ESLint,
   Ruff y mypy aprobados. Las pruebas no sustituyen la validación futura de RLS.
 - El 2026-12-09 se creó y restauró un respaldo lógico en PostgreSQL 16 aislado con datos sintéticos, utilizando `pg_dump` y `pg_restore` 16. Se verificaron la versión Alembic, recuentos de préstamos, pagos, distribuciones de pago y auditoría, un abono parcial y su saldo, así como acceso del propietario y aislamiento entre prestatarios mediante el cliente de pruebas de la API. Una primera restauración con herramientas 17 falló por `transaction_timeout`; se verificó que el destino seguía vacío y se repitió con herramientas 16.
-- Esta prueba no verifica la automatización, el almacenamiento externo, la duración de recuperación, un respaldo operativo ni el despliegue real. Sigue pendiente una restauración del respaldo operativo en un destino aislado cuando esté configurado.
+- El 2026-12-10 se añadió `backend/tests/test_isolation_matrix.py` (8 pruebas de extremo a extremo entre dos organizaciones) y se aprobó la suite completa: **170 pruebas backend**, Ruff y mypy. El conjunto de aislamiento, RBAC, autorización, arqueos, cobranzas y reportes suma 62 pruebas.
+- El 2026-12-10 se automatizó el simulacro con `scripts/backup_restore_drill.sh` y se aprobaron **78 verificaciones**: 30 tablas, revisión `f4a2d9c6e381`, invariantes financieras, RLS, permisos del rol restringido y acceso por API. Duración: 28 segundos.
+- El simulacro no verifica el respaldo programado, el almacenamiento externo, el RPO/RTO, un respaldo operativo ni el despliegue real. Sigue pendiente restaurar el respaldo operativo; la validación de aislamiento en staging se documenta en `docs/phase-11/isolation-and-backup-validation.md`.

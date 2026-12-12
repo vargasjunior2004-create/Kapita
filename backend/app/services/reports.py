@@ -64,13 +64,17 @@ def visible_loan_ids(actor: CurrentUser) -> Select[UUID]:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="No autorizado para consultar reportes financieros.",
         )
-    if not actor.is_lender_owner and RoleCode.COLLECTOR not in actor.roles:
+    if (
+        not actor.is_lender_owner
+        and not actor.is_lender_viewer
+        and RoleCode.COLLECTOR not in actor.roles
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="No autorizado para consultar reportes financieros.",
         )
     visible = select(Loan.id).where(Loan.lender_id == lender_id)
-    if not actor.is_lender_owner:
+    if not actor.is_lender_owner and not actor.is_lender_viewer:
         visible = visible.where(
             Loan.id.in_(
                 select(CollectorAssignment.loan_id).where(
