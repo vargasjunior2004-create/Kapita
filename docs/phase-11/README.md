@@ -210,9 +210,9 @@ al staging existente.
 
 La imagen se verificó localmente con `/`, un recurso JS y
 `/api/v1/health`, sin conectarse a una base. Esto no valida login, RLS ni
-despliegue en Render. El `render.yaml` existente sigue describiendo **dos**
-servicios: no sincronizar ese Blueprint esperando obtener un servicio único ni
-eliminar servicios existentes sin revisar su uso.
+despliegue en Render. El `render.yaml` ya describe **un único** Web Service
+Docker: no sincronizar blueprints antiguos de dos servicios ni eliminar
+servicios existentes sin revisar su uso.
 
 ### Alcance de la demo pública
 
@@ -229,7 +229,7 @@ datos sintéticos, sin garantía del RTO. Antes de configurar servicios en el
 panel, confirmar explícitamente el plan Free para evitar crear recursos con
 costo. Nunca apuntar el servicio demo a la base de staging ni a producción.
 
-La siguiente alternativa usa dos servicios separados:
+Alternativa opcional con dos servicios separados:
 
 1. Preparar una base de datos de pruebas independiente; obtener su conexión PostgreSQL de Supabase con TLS y credenciales de acceso apropiadas. Usar `postgresql+psycopg://` en `DATABASE_URL`. No publicar contraseñas en código ni enviarlas por chat.
 2. Ejecutar por separado las migraciones y el seed con `MIGRATION_DATABASE_URL` y las credenciales de administrador únicamente durante el bootstrap, tras verificar el destino y un respaldo apropiado. Retirar esas credenciales después. Preparar un Web Service con directorio raíz `backend`, Python 3.12 y build `pip install .`. Configurar el inicio como `sh entrypoint.sh uvicorn app.main:app --host 0.0.0.0 --port "$PORT"`. En producción el entrypoint no aplica migraciones ni seed.

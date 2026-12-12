@@ -1,11 +1,13 @@
-# Despliegue de staging en Render + Supabase
+# Despliegue de staging en un solo servicio (Render + Supabase)
 
-Guía operativa para desplegar el MVP contra el proyecto **Supabase staging**
-existente, con **solo la cuenta de administrador de plataforma** y datos
-sintéticos. No usar datos reales.
+Guía operativa para desplegar el MVP en **un único Web Service Docker**:
+FastAPI sirve la API y el frontend React compilado en el mismo origen, contra el
+proyecto **Supabase staging** existente, con **solo el administrador de
+plataforma** y datos sintéticos. No usar datos reales.
 
-> Estado 2026-12-12: staging respaldado y migrado a `c6a9d8e13f42`; los
-> servicios de Render todavía no se crearon.
+> Estado 2026-12-12: staging respaldado y migrado a `c6a9d8e13f42`; la imagen
+> única fue construida y probada localmente. El servicio de Render todavía no se
+> creó.
 
 ## 0. Estado de staging
 
@@ -47,8 +49,8 @@ MIGRATION_DATABASE_URL='postgresql+psycopg://postgres.<REF>:<CLAVE>@...:5432/pos
   .venv/bin/alembic upgrade head
 ```
 
-El staging ya tiene el único administrador. No hace falta ejecutar el seed ni
-crear organizaciones. Si se quisiera recrear el admin en una base nueva:
+Staging ya tiene el único administrador y no tiene organizaciones. No hace falta
+ejecutar el seed. Si se quisiera recrear el admin en una base nueva:
 
 ```bash
 cd backend
@@ -62,65 +64,64 @@ PLATFORM_ADMIN_FULL_NAME='Administrador' \
 
 El administrador debe cambiar la contraseña en el primer inicio de sesión.
 
-## 3. Crear los servicios en Render
+## 3. Un solo Web Service
 
-El repo incluye `render.yaml` con dos servicios:
+El repo incluye:
 
-| Servicio | Tipo | Directorio | Comando |
-|---|---|---|---|
-| `kapita-staging-api` | Web (Python) | `backend` | `sh entrypoint.sh uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
-| `kapita-staging-web` | Static Site | `frontend` | `npm ci && npm run build` |
+- `render.yaml`: un único servicio `kapita-staging` con runtime Docker.
+- `Dockerfile` en la raíz: etapa Node que compila el frontend y etapa Python
+  3.12 que ejecuta FastAPI.
+
+La imagen:
+
+1. Compila React con `VITE_API_BASE_URL=/api/v1` (mismo origen).
+2. Copia `frontend/dist` a `/app/frontend`.
+3. Define `FRONTEND_DIST_DIR=/app/frontend`.
+4. FastAPI responde:
+   - `/` y archivos estáticos → frontend compilado.
+   - `/api/v1/...` → API.
+
+No hay Static Site separado ni se configura `VITE_API_BASE_URL` en el panel.
+Render inyecta `PORT`; el `CMD` de la imagen lo usa.
 
 Pasos:
 
-1. Hacer commit y push de `render.yaml`.
+1. Hacer commit y push de `render.yaml` y `Dockerfile`.
 2. Render Dashboard → **New** → **Blueprint** → seleccionar el repo.
-3. Confirmar plan **Free** y aplicar.
-4. Render asignará las URLs:
-   - API: `https://kapita-staging-api.onrender.com`
-   - Web: `https://kapita-staging-web.onrender.com`
-   Los nombres pueden variar si ya están ocupados.
+3. Confirmar plan **Free** y aplicar. Se creará un solo servicio:
+   `https://kapita-staging.onrender.com` (el nombre puede variar si ya está ocupado).
 
-## 4. Variables de entorno
+## 4. Variables de entorno del servicio
 
-En `kapita-staging-api`:
+En `kapita-staging`:
 
 | Variable | Valor |
 |---|---|
-| `DATABASE_URL` | URI del rol `kapita_app` con `?sslmode=require` |
-| `CORS_ORIGINS` | URL HTTPS del frontend, sin barra final |
-| `JWT_SECRET_KEY` | Generada por Render (`generateValue`) |
 | `APP_ENV` | `production` |
-| `APP_DEBUG` / `DATABASE_ECHO` | `false` |
+| `APP_DEBUG` | `false` |
+| `DATABASE_ECHO` | `false` |
 | `LOGIN_RATE_LIMIT_ENABLED` | `true` |
+| `DATABASE_URL` | URI de `kapita_app` con `?sslmode=require` |
+| `JWT_SECRET_KEY` | Generada por Render (`generateValue`) |
+| `CORS_ORIGINS` | URL HTTPS del propio servicio, sin barra final |
 
-En `kapita-staging-web`:
-
-| Variable | Valor |
-|---|---|
-| `VITE_API_BASE_URL` | `https://kapita-staging-api.onrender.com/api/v1` |
-
-`VITE_API_BASE_URL` se usa **en tiempo de build**: después de cambiarla hay que
-volver a desplegar el Static Site.
-
-Orden recomendado:
-
-1. Aplicar el blueprint.
-2. Copiar la URL del frontend y configurar `CORS_ORIGINS` en el backend.
-3. Configurar `DATABASE_URL` en el backend.
-4. Copiar la URL de la API y configurar `VITE_API_BASE_URL` en el frontend.
-5. Redeploy del frontend.
+No configurar `MIGRATION_DATABASE_URL` ni credenciales administrativas en el
+servicio. La validación de producción exige `CORS_ORIGINS` HTTPS aunque el
+frontend y la API compartan dominio.
 
 ## 5. Verificar
 
 ```bash
-curl -i https://kapita-staging-api.onrender.com/api/v1/health
+curl -i https://kapita-staging.onrender.com/api/v1/health
 # 200 {"status":"ok"}
+
+curl -I https://kapita-staging.onrender.com/
+# 200 text/html
 ```
 
 En el navegador:
 
-- La página carga sin errores de CORS.
+- La página carga en la misma URL de la API, sin errores de CORS.
 - Login del administrador de plataforma (sin `lender_slug`).
 - Cambio de contraseña obligatorio en el primer acceso.
 - El panel muestra los totales de organizaciones (en staging: cero).

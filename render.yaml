@@ -1,4 +1,9 @@
-# Render Blueprint para el entorno de staging de Kapita.
+# Render Blueprint para staging de Kapita en un solo Web Service.
+#
+# Un único servicio Docker compila el frontend React y lo sirve desde FastAPI
+# en el mismo origen:
+#   /            -> frontend
+#   /api/v1/...  -> API
 #
 # Crear con: Render Dashboard -> New -> Blueprint -> seleccionar este repo.
 # Los valores marcados con `sync: false` se completan en el panel y no se
@@ -9,18 +14,15 @@
 
 services:
   - type: web
-    name: kapita-staging-api
-    runtime: python
+    name: kapita-staging
+    runtime: docker
     plan: free
     region: oregon
-    rootDir: backend
-    buildCommand: pip install .
-    startCommand: sh entrypoint.sh uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /api/v1/health
     autoDeploy: true
     envVars:
-      - key: PYTHON_VERSION
-        value: 3.12.7
       - key: APP_ENV
         value: production
       - key: APP_DEBUG
@@ -38,21 +40,10 @@ services:
       - key: JWT_SECRET_KEY
         generateValue: true
       # URI del rol restringido kapita_app. Agregar ?sslmode=require.
+      # No usar la URI administradora ni MIGRATION_DATABASE_URL aquí.
       - key: DATABASE_URL
         sync: false
-      # URL HTTPS del Static Site, sin barra final. Se completa después de crear
-      # el frontend, porque Render asigna el subdominio.
+      # URL HTTPS exacta del propio servicio, sin barra final.
+      # Ejemplo: https://kapita-staging.onrender.com
       - key: CORS_ORIGINS
-        sync: false
-
-  - type: web
-    name: kapita-staging-web
-    runtime: static
-    rootDir: frontend
-    buildCommand: npm ci && npm run build
-    staticPublishPath: dist
-    autoDeploy: true
-    envVars:
-      # URL pública de la API seguida de /api/v1. Se usa en tiempo de build.
-      - key: VITE_API_BASE_URL
         sync: false
