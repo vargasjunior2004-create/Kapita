@@ -107,7 +107,10 @@ class Settings(BaseSettings):
         if self.uses_insecure_jwt_secret:
             raise RuntimeError("JWT_SECRET_KEY must not use the development default in production.")
         if self.app_debug or self.database_echo:
-            raise RuntimeError("APP_DEBUG and DATABASE_ECHO must be disabled in production.")
+            raise RuntimeError(
+                "APP_DEBUG and DATABASE_ECHO must be disabled in production "
+                f"(APP_DEBUG={self.app_debug}, DATABASE_ECHO={self.database_echo})."
+            )
         origins = self.cors_origin_list
         if not origins:
             raise RuntimeError("CORS_ORIGINS must contain at least one HTTPS origin in production.")
