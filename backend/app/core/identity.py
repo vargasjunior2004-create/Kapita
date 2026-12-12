@@ -13,6 +13,7 @@ from app.db.models.user import Role, UserAccount, UserRole
 ROLE_PRIORITY: tuple[RoleCode, ...] = (
     RoleCode.PLATFORM_ADMIN,
     RoleCode.LENDER_OWNER,
+    RoleCode.LENDER_VIEWER,
     RoleCode.COLLECTOR,
     RoleCode.BORROWER,
 )
@@ -61,6 +62,10 @@ class CurrentUser:
     @property
     def is_lender_owner(self) -> bool:
         return RoleCode.LENDER_OWNER in self.roles
+
+    @property
+    def is_lender_viewer(self) -> bool:
+        return RoleCode.LENDER_VIEWER in self.roles
 
 
 def load_roles(db: Session, account: UserAccount) -> frozenset[RoleCode]:

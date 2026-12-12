@@ -58,7 +58,8 @@ Implementar el modelo físico de datos con SQLAlchemy 2, migraciones Alembic, co
 ## Enums principales
 
 - `LenderStatus`, `UserStatus`, `BorrowerStatus`.
-- `RoleCode`: `PLATFORM_ADMIN`, `LENDER_OWNER`, `COLLECTOR`, `BORROWER`.
+- `RoleCode`: `PLATFORM_ADMIN`, `LENDER_OWNER`, `LENDER_VIEWER`, `COLLECTOR`, `BORROWER`.
+  `LENDER_VIEWER` se incorporó en la Fase 11 para la demo sintética de solo consulta.
 - `LoanStatus`: `ACTIVO`, `ATRASADO`, `CERRADO`, `CANCELADO`.
 - `FrequencyType`: `DAILY`, `WEEKLY`, `BIWEEKLY`, `MONTHLY`, `CUSTOM`.
 - `ScheduleVersionStatus`: `VIGENTE`, `HISTORICO`.
@@ -138,7 +139,8 @@ DATABASE_URL='postgresql+psycopg://appcredito:appcredito@localhost:5433/appcredi
 
 - `alembic upgrade head` → OK.
 - `alembic downgrade base` + `alembic upgrade head` → OK.
-- `python -m app.db.seed` ejecutado dos veces → idempotente (4 roles).
+- `python -m app.db.seed` ejecutado dos veces → idempotente; el catálogo inicial de
+  cuatro roles se amplió en la Fase 11 con `LENDER_VIEWER`.
 - `pytest` → 5 pruebas aprobadas.
 - `ruff check .` → OK.
 - `mypy app` → OK.

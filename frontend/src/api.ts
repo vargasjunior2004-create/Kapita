@@ -1,6 +1,11 @@
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
 
-export type RoleCode = 'PLATFORM_ADMIN' | 'LENDER_OWNER' | 'COLLECTOR' | 'BORROWER';
+export type RoleCode =
+  | 'PLATFORM_ADMIN'
+  | 'LENDER_OWNER'
+  | 'LENDER_VIEWER'
+  | 'COLLECTOR'
+  | 'BORROWER';
 export type QueueBucket = 'today' | 'overdue' | 'all';
 export type FrequencyType = 'DAILY' | 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY' | 'CUSTOM';
 

@@ -1,0 +1,49 @@
+# Render Blueprint para staging de Kapita en un solo Web Service.
+#
+# Un único servicio Docker compila el frontend React y lo sirve desde FastAPI
+# en el mismo origen:
+#   /            -> frontend
+#   /api/v1/...  -> API
+#
+# Crear con: Render Dashboard -> New -> Blueprint -> seleccionar este repo.
+# Los valores marcados con `sync: false` se completan en el panel y no se
+# guardan en el repositorio.
+#
+# Staging usa solo datos sintéticos y el único administrador de plataforma.
+# No usar esta configuración para una demo pública ni para datos reales.
+
+services:
+  - type: web
+    name: kapita-staging
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: DATABASE_ECHO
+        value: "false"
+      - key: LOGIN_RATE_LIMIT_ENABLED
+        value: "true"
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "30"
+      - key: REFRESH_TOKEN_EXPIRE_DAYS
+        value: "14"
+      - key: PASSWORD_MIN_LENGTH
+        value: "12"
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      # URI del rol restringido kapita_app. Agregar ?sslmode=require.
+      # No usar la URI administradora ni MIGRATION_DATABASE_URL aquí.
+      - key: DATABASE_URL
+        sync: false
+      # URL HTTPS exacta del propio servicio, sin barra final.
+      # Ejemplo: https://kapita-staging.onrender.com
+      - key: CORS_ORIGINS
+        sync: false

@@ -1020,6 +1020,153 @@ a {
   gap: 22px;
 }
 
+.lender-viewer {
+  gap: 18px;
+}
+
+.lender-viewer-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 7px 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.lender-viewer-heading h2 {
+  margin: 0;
+  color: var(--ink);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(30px, 3.2vw, 42px);
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+}
+
+.lender-viewer-stamp {
+  display: grid;
+  min-width: 154px;
+  gap: 5px;
+  padding: 12px 14px;
+  border: 1px solid var(--brass);
+  border-left-width: 4px;
+  color: var(--ink);
+  background: #fffdf7;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.lender-viewer-stamp span {
+  color: var(--muted);
+  font-family: 'Trebuchet MS', 'Segoe UI', sans-serif;
+  letter-spacing: 0;
+}
+
+.lender-viewer-notice {
+  margin: 0;
+  padding: 13px 16px;
+  border-left: 3px solid var(--teal);
+  color: var(--ink);
+  background: var(--teal-wash);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.lender-viewer-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.lender-viewer-metric {
+  display: grid;
+  min-width: 0;
+  gap: 9px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--teal);
+  background: var(--surface);
+}
+
+.lender-viewer-metric.overdue {
+  border-top-color: var(--rust);
+}
+
+.lender-viewer-metric.today {
+  border-top-color: var(--brass);
+}
+
+.lender-viewer-metric > span,
+.lender-viewer-metric small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.lender-viewer-metric > span {
+  font-family: var(--mono);
+  text-transform: uppercase;
+}
+
+.lender-viewer-metric strong {
+  overflow-wrap: anywhere;
+  color: var(--ink-deep);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(22px, 2.4vw, 30px);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.lender-viewer-metric small {
+  line-height: 1.4;
+}
+
+.lender-viewer-as-of {
+  margin: -7px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.lender-viewer-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.lender-viewer-table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.lender-viewer-table th,
+.lender-viewer-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+.lender-viewer-table thead th {
+  color: var(--muted);
+  background: #f7f9f7;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.lender-viewer-table tbody th {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.lender-viewer-table tbody tr:last-child th,
+.lender-viewer-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
 .page-heading {
   padding: 4px 0 5px;
 }
@@ -2748,6 +2895,21 @@ a {
 @media (max-width: 320px) {
   body {
     min-width: 0;
+  }
+}
+
+@media (max-width: 700px) {
+  .lender-viewer-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .lender-viewer-stamp {
+    min-width: 0;
+  }
+
+  .lender-viewer-metrics {
+    grid-template-columns: 1fr;
   }
 }
 

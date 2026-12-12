@@ -24,7 +24,7 @@ Kapita (capital y crecimiento) es una plataforma web para digitalizar la gestió
 
 - **Mercado inicial:** Bolivia.
 - **Moneda:** BOB (bolivianos), `NUMERIC(14,2)`, nunca `FLOAT`.
-- **Roles:** Administrador de plataforma, Prestamista, Cobrador, Prestatario.
+- **Roles:** Administrador de plataforma, Prestamista, Prestamista de solo consulta, Cobrador, Prestatario.
 - **Aislamiento:** plataforma individual por prestamista, con aislamiento de datos por tenant.
 - **Funcionalidades:** autenticación y permisos, prestatarios, préstamos, frecuencia personalizada, cronograma automático, asignación de cobradores por préstamo, pagos completos y abonos parciales, historial/auditoría, portal del prestatario, dashboard y reportes básicos.
 
@@ -125,6 +125,8 @@ Kapita (capital y crecimiento) es una plataforma web para digitalizar la gestió
 ## Documentación Fase 11
 
 - [Endurecimiento, respaldos y preparación de despliegue](docs/phase-11/README.md)
+- [Validación de aislamiento y respaldo (2026-12-10)](docs/phase-11/isolation-and-backup-validation.md)
+- [Despliegue de staging en Render + Supabase](docs/phase-11/render-staging-deploy.md)
 
 ## Ejecución local (Fase 2)
 
@@ -185,6 +187,21 @@ La interfaz React integra acceso por rol, cartera, prestatarios, cronogramas, pa
 ### Dashboard y reportes (Fase 10)
 
 El resumen presenta saldo activo por cobrar, cuotas vencidas y con vencimiento hoy, recaudación neta y condonaciones aplicadas por separado. Los filtros usan `America/La_Paz`; la Fase 10 fue aprobada por el propietario. La Fase 11 está en desarrollo; el despliegue real sigue pendiente de autorización específica. Ver [docs/phase-10/README.md](docs/phase-10/README.md) y [docs/phase-11/README.md](docs/phase-11/README.md).
+
+### Validación de aislamiento y respaldo
+
+La suite incluye pruebas de aislamiento por identificador entre dos organizaciones y pruebas directas de RLS. El simulacro de respaldo crea una base descartable con datos sintéticos, la respalda, la restaura y verifica esquema, tablas, invariantes financieras, RLS y API:
+
+```bash
+cd backend
+TEST_DATABASE_URL='postgresql+psycopg://appcredito:appcredito@localhost:15432/appcredito_test' \
+  .venv/bin/pytest -p no:warnings
+
+cd ..
+./scripts/backup_restore_drill.sh
+```
+
+Resultado del 2026-12-10: **170 pruebas backend** y **78 verificaciones de restauración** aprobadas. Sigue pendiente repetir el aislamiento en staging y restaurar el respaldo operativo. Ver [docs/phase-11/isolation-and-backup-validation.md](docs/phase-11/isolation-and-backup-validation.md).
 
 ## Reglas de trabajo
 

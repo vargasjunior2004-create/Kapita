@@ -23,6 +23,7 @@ class BorrowerStatus(enum.StrEnum):
 class RoleCode(enum.StrEnum):
     PLATFORM_ADMIN = "PLATFORM_ADMIN"
     LENDER_OWNER = "LENDER_OWNER"
+    LENDER_VIEWER = "LENDER_VIEWER"
     COLLECTOR = "COLLECTOR"
     BORROWER = "BORROWER"
 

@@ -1,8 +1,8 @@
 # Kapita — Roadmap y estado del proyecto
 
 > Documento de contexto para coordinación entre agentes y propietarios.  
-> **Fecha de actualización:** 2026-12-06
-> **Workspace:** `/home/junior/AppCredito` (no es repo Git)
+> **Fecha de actualización:** 2026-12-12
+> **Workspace:** `/home/junior/AppCredito` (repositorio Git)
 
 ## 1. Resumen del proyecto
 
@@ -10,7 +10,7 @@ Kapita (capital y crecimiento) es una plataforma web para digitalizar préstamos
 
 - **Mercado inicial:** Bolivia
 - **Moneda:** BOB, `NUMERIC(14,2)`, nunca `FLOAT`
-- **Roles:** Administrador de plataforma, Prestamista, Cobrador, Prestatario
+- **Roles:** Administrador de plataforma, Prestamista, Prestamista de solo consulta, Cobrador, Prestatario
 - **Aislamiento:** plataforma individual por prestamista (`lender_id` / tenant)
 - **Regla financiera canónica:** `FLAT_TOTAL_TERM` — interés calculado una sola vez sobre capital inicial; tasa = porcentaje total del préstamo. Ejemplo: Bs 1000, 15%, interés 150, total 1150, 24 cuotas diarias: 23x47.92 + 47.84.
 
@@ -40,7 +40,7 @@ Kapita (capital y crecimiento) es una plataforma web para digitalizar préstamos
 | 8 | Cobranzas y asignaciones | **Completada y aprobada por el propietario** | Asignación por préstamo, cola día/vencidas y permisos probados. **Aprobada el 2026-12-04.** |
 | 9 | Interfaz operativa | **Completada y aprobada por el propietario** | Aprobada el 2026-12-04. |
 | 10 | Dashboard y reportes | **Completada y aprobada por el propietario** | Métricas Q-03 y zona horaria Q-06 definidas; aprobada el 2026-12-05. |
-| 11 | Endurecimiento y despliegue | **En desarrollo; autorizada por el propietario** | Revisión final y despliegue real pendientes. |
+| 11 | Endurecimiento y despliegue | **En desarrollo; demo sin desplegar y datos reales bloqueados** | Aislamiento validado localmente y en staging; falta resolver respaldos (Supabase Free no ofrece copias automáticas nativas), definir RTO y completar revisión previa al despliegue. |
 
 ## 4. Fase actual y siguiente
 
@@ -137,14 +137,21 @@ Kapita (capital y crecimiento) es una plataforma web para digitalizar préstamos
 - **Avance:** validación de configuración de producción antes de la API y las migraciones; guía de respaldos y preparación Render/Supabase.
 - **Protección del login:** cinco intentos fallidos por correo, organización y dirección de conexión activan un bloqueo de 15 minutos. La migración `0e84c2d74b19` almacena contadores compartidos entre instancias; validados autenticación, concurrencia, migración y calidad en PostgreSQL aislado. Se requiere configuración confiable del proxy y protección adicional contra ataques distribuidos.
 - **Cabeceras de API:** `no-store` y `nosniff` en respuestas normales, errores controlados y preflight CORS; descargas Excel y PDF verificadas. Los errores 500 no controlados requieren cobertura adicional en el proxy; no sustituye la protección contra XSS.
-- **Administración de plataforma:** el panel `PLATFORM_ADMIN` muestra exclusivamente los totales de organizaciones registradas, activas, suspendidas y cuentas de prestamistas, sin consultas ni indicadores de prestatarios o información financiera. Administra organizaciones, cuentas de prestamistas y auditoría administrativa; suspende o reactiva sin eliminar registros y revoca tokens al suspender organizaciones. Las cuentas de prestamistas con roles adicionales se muestran sin revelar esos roles, pero no pueden gestionarse desde plataforma hasta revisar sus permisos. RLS está implementada y probada localmente; falta validar el acceso de la aplicación y el aislamiento en staging. Los nuevos administradores creados por bootstrap deben cambiar su contraseña al primer acceso. El alta en staging y la validación previa a producción siguen pendientes.
+- **Administración de plataforma:** el panel `PLATFORM_ADMIN` muestra exclusivamente los totales de organizaciones registradas, activas, suspendidas y cuentas de prestamistas, sin consultas ni indicadores de prestatarios o información financiera. Administra organizaciones, cuentas de prestamistas y auditoría administrativa; suspende o reactiva sin eliminar registros y revoca tokens al suspender organizaciones. Las cuentas de prestamistas con roles adicionales se muestran sin revelar esos roles, pero no pueden gestionarse desde plataforma hasta revisar sus permisos. RLS está implementada y probada localmente y en staging con una base temporal descartable. En staging se creó un administrador y se comprobó el login y el bloqueo hasta cambiar su contraseña mediante el cliente de pruebas local. Falta el cambio de contraseña por el propietario y la validación previa a producción.
 - **Registro de organizaciones:** formulario administrativo con datos del propietario, organización y acceso; migración `91d5b7f438a1` validada en PostgreSQL aislado. Requiere respaldo y aplicación de la migración antes de usarlo en una base existente.
 - **Avance complementario de interfaz:** gestión de datos y estado del prestatario y creación de acceso al portal, conectadas a las APIs existentes. Pruebas frontend y revisión móvil con datos simulados aprobadas.
 - **Seguridad de pruebas:** el backend crea una base temporal única en vez de eliminar la base configurada; validado con pruebas y PostgreSQL aislado con una base preexistente.
 - **Política de respaldo elegida:** cada 7 días, retención de 30 días; aún sin automatización ni restauración de un respaldo operativo.
 - **Restauración aislada:** el 2026-12-09 se respaldaron y restauraron datos sintéticos en PostgreSQL 16; se verificaron migraciones, recuentos, un abono parcial y permisos mediante el cliente de pruebas de la API. Las herramientas PostgreSQL 17 fallaron por `transaction_timeout`; la prueba pasó con herramientas 16.
+- **Aislamiento y respaldo automatizados (2026-12-10, repetido 2026-12-12):** nueva matriz de aislamiento entre dos organizaciones en `backend/tests/test_isolation_matrix.py`; suite completa de **170 pruebas backend** aprobada, con 62 pruebas del conjunto de aislamiento/RBAC/reportes. El simulacro `scripts/backup_restore_drill.sh` aprobó **78 verificaciones** sobre 30 tablas, revisión `f4a2d9c6e381`, invariantes financieras, RLS, permisos del rol restringido y acceso por API. Tras agregar las políticas del viewer se repitió contra `c6a9d8e13f42`: **78/78**, 30 tablas, 52 segundos y limpieza de ambas bases y del dump confirmada. Detalle en `docs/phase-11/isolation-and-backup-validation.md`.
+- **Aislamiento validado en staging (2026-12-12):** se migró una base temporal a `f4a2d9c6e381`, se cargaron datos sintéticos para dos organizaciones y el verificador reportó **78 verificaciones aprobadas, 0 fallas**, incluidas RLS y API con `kapita_app`. La base temporal se eliminó y se comprobó que la base principal y la obligación de cambio de contraseña del administrador no cambiaron. Origen y destino apuntaron a la misma base temporal: no se probó dump/restore en staging.
 - **Validación inicial:** 90 pruebas backend aprobadas, Ruff y mypy; build, lint y prueba frontend aprobados.
-- **Pendiente:** almacenamiento y objetivos RPO/RTO, automatización y restauración probada, controles adicionales, revisión legal y autorización específica para desplegar.
+- **Alcance demo (2026-12-12):** el propietario autorizó una demo pública exclusivamente con datos sintéticos, confirmó Supabase Free y fijó un objetivo RTO de hasta 4 horas. El plan de Render no está confirmado y el RTO no se ha probado. Render Free puede suspenderse por inactividad. Supabase Free no ofrece respaldos automáticos nativos; no se deben admitir datos reales hasta resolver respaldos y completar las revisiones previas.
+- **Rol de demo LENDER_VIEWER:** la migración `c6a9d8e13f42` agrega políticas RLS restrictivas que bloquean INSERT/UPDATE/DELETE cuando la API establece `app.read_only=true`; el backend admite al viewer en endpoints de consulta y rechaza métodos HTTP de escritura. La interfaz separa el resumen, préstamos y prestatarios en una vista sin controles de modificación e indica que la instancia debe contener solo datos sintéticos. La suite backend completa y 28 pruebas PostgreSQL dirigidas, la suite frontend, build y ESLint aprobaron localmente. La migración aún no se ha aplicado en staging ni en un proyecto demo; tampoco existen todavía la cuenta ni los datos sintéticos públicos.
+- **Despliegue staging preparado (2026-12-12):** `render.yaml` define un único Web Service Docker que compila el frontend y lo sirve desde FastAPI; `docs/phase-11/render-staging-deploy.md` documenta el paso a paso contra Supabase staging con el único administrador. Staging se respaldó y migró a `c6a9d8e13f42`; conserva 1 admin y 0 organizaciones. El servicio de Render aún no se creó.
+- **Reproducibilidad frontend (2026-12-12):** validada desde una copia limpia con `npm ci` y el `package-lock.json`, usando el Dockerfile de producción y Node 20.20.2. Build, ESLint y las **42 pruebas frontend** aprobaron; `npm audit` reportó 0 vulnerabilidades.
+- **Render en un servicio (2026-12-12):** imagen Docker unificada preparada; FastAPI sirve el frontend y la API usa el mismo origen. Imagen y endpoints básicos verificados localmente, sin conexión a la base; falta despliegue y validación del login y aislamiento en el destino. El Blueprint ya apunta a un solo servicio Docker.
+- **Pendiente:** preparar las cuentas/datos sintéticos de demostración, definir RPO y almacenamiento, validar el objetivo RTO de 4 horas, completar controles técnicos y revisión legal, y obtener autorización específica para desplegar.
 - **Detalle:** `docs/phase-11/README.md`.
 
 ## 5. Lo completado
@@ -171,7 +178,8 @@ Kapita (capital y crecimiento) es una plataforma web para digitalizar préstamos
 - Constraints de integridad: montos no negativos, suma de componentes, invariantes de cuotas y saldo a favor.
 - Índices de tenant, vencimientos, pagos, asignaciones y auditoría.
 - Enums de dominio como `VARCHAR` con check (`native_enum=False`).
-- Seed idempotente del catálogo de roles (4 roles).
+- Seed idempotente del catálogo de roles (5 roles).
+- Bootstrap limitado al primer administrador de plataforma, sin promover cuentas existentes ni permitir altas concurrentes duplicadas.
 - Pruebas de metadata: tablas esperadas, sin `FLOAT`, montos `NUMERIC(14,2)` e invariantes declaradas.
 - Backend con migraciones y seed automáticos en desarrollo; en producción se ejecutan por separado antes de iniciar la API.
 - Validación en contenedor: build de backend, migración automática y health check `{"status":"ok"}`.
@@ -334,5 +342,6 @@ Kapita (capital y crecimiento) es una plataforma web para digitalizar préstamos
 - La lógica backend de pagos, reversiones, saldo a favor y condonaciones está implementada; la interfaz operativa correspondiente está en la Fase 9.
 - PostgreSQL local del contenedor usa actualmente el puerto **55432** porque el puerto 5432 del host está ocupado; `POSTGRES_PORT` permite configurarlo.
 - `JWT_SECRET_KEY` debe ser fuerte y distinto del valor de desarrollo; en producción el backend falla si se conserva el valor inseguro.
-- La migración head es **`d0389b62a415`**.
+- La migración head local y de staging es **`c6a9d8e13f42`**. Staging se
+  respaldó con `pg_dump` y migró el 2026-12-12 conservando su único admin.
 - Fases 7, 8, 9 y 10 aprobadas por el propietario. Fase 11 autorizada y en desarrollo; el despliegue real requiere autorización específica.

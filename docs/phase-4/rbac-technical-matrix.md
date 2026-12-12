@@ -21,7 +21,7 @@ El `lender_id` nunca se acepta como identidad confiable del cliente. Los filtros
 | `POST /auth/refresh` | Refresh token | Público con token | Sesión perteneciente a usuario/lender válido | Reuso: `AUTH_REFRESH_REUSE_DETECTED` |
 | `POST /auth/logout` | Refresh token | Público con token | Revoca solo la sesión indicada | `AUTH_LOGOUT` |
 | `GET /auth/me` | Access token | Cualquier rol asignado | Contexto del usuario | No |
-| `POST /auth/change-password` | Access token | Cualquier rol asignado | Solo cuenta propia | `AUTH_PASSWORD_CHANGED` |
+| `POST /auth/change-password` | Access token | Cualquier rol asignado excepto `LENDER_VIEWER` | Solo cuenta propia | `AUTH_PASSWORD_CHANGED` |
 | `POST /lenders` | Access token | `PLATFORM_ADMIN` | Crea tenant y owner | `LENDER_CREATED` |
 | `GET /lenders` | Access token | `PLATFORM_ADMIN` | Metadatos globales, sin datos financieros | No |
 | `PATCH /lenders/{id}/status` | Access token | `PLATFORM_ADMIN` | Tenant por UUID global | `LENDER_STATUS_CHANGED` |
@@ -33,6 +33,9 @@ El `lender_id` nunca se acepta como identidad confiable del cliente. Los filtros
 | `PATCH /users/{id}/status` | Access token | `PLATFORM_ADMIN`, `LENDER_OWNER` | Owner solo su tenant y no otros owners; admin solo cuentas con rol exclusivo de prestamista | `USER_STATUS_CHANGED` |
 | `POST /users/{id}/reset-password` | Access token | `PLATFORM_ADMIN`, `LENDER_OWNER` | Mismas reglas que status | `AUTH_PASSWORD_RESET` |
 | `GET /collections/queue` | Access token | `LENDER_OWNER`, `COLLECTOR` | Owner ve su tenant; cobrador solo cuotas de préstamos asignados activamente | No |
+| `GET /borrowers` | Access token | `LENDER_OWNER`, `LENDER_VIEWER`, `COLLECTOR` | Owner/viewer leen su tenant; cobrador solo prestatarios con asignación activa | No |
+| `GET /borrowers/{id}` | Access token | `LENDER_OWNER`, `LENDER_VIEWER`, `COLLECTOR`, `BORROWER` | Viewer tenant propio; cobrador por asignación; prestatario por vínculo portal | No |
+| `GET /loans`, `GET /loans/{id}`, `GET /loans/{id}/schedule` | Access token | `LENDER_OWNER`, `LENDER_VIEWER`, `COLLECTOR`, `BORROWER` | Viewer solo consulta préstamos de su tenant; cobrador/prestatario sujetos a asignación/vínculo | No |
 | `GET /loans/{id}/assignments` | Access token | `LENDER_OWNER`, `COLLECTOR` | Owner ve historial del tenant; cobrador ve sus vínculos en préstamos asignados | No |
 | `POST /loans/{id}/assignments` | Access token | `LENDER_OWNER` | Cobrador activo del mismo tenant; permite varios cobradores por préstamo | `COLLECTOR_ASSIGNED_TO_LOAN` |
 | `DELETE /loans/{id}/assignments/{assignment_id}` | Access token | `LENDER_OWNER` | Solo asignación del préstamo y tenant propios; conserva fila histórica | `COLLECTOR_UNASSIGNED_FROM_LOAN` |
@@ -41,6 +44,7 @@ El `lender_id` nunca se acepta como identidad confiable del cliente. Los filtros
 | `GET /collectors/me/dashboard`, `GET /collectors/me/payments` | Access token | `COLLECTOR` | Solo pagos registrados por el usuario | No |
 | `GET /collectors/me/borrowers-attended` | Access token | `COLLECTOR` | Solo prestatarios atendidos por pagos propios vigentes en el período | No |
 | `GET /reports/*`, `POST /reports/*` | Access token | `LENDER_OWNER` | Informes generales solo del tenant del prestamista | Según captura/exportación |
+| `GET /reports/operations-dashboard` | Access token | `LENDER_OWNER`, `LENDER_VIEWER` | Solo indicadores de su tenant; sin operaciones de escritura | No |
 | `GET /cash-settlements`, `GET /cash-settlements/{id}` | Access token | `LENDER_OWNER`, `COLLECTOR` | Tenant propio; el cobrador solo sus rendiciones | No |
 | `GET /cash-settlements/preview`, `POST /cash-settlements`, entregas y nueva presentación | Access token | `COLLECTOR` | Solo pagos y arqueos propios | Eventos de rendición |
 | `GET /cash-settlements/collectors/{id}/preview`, revisión de pagos, observación y confirmación | Access token | `LENDER_OWNER` | Solo tenant propio; no confirma su propia rendición | Eventos de revisión |
@@ -72,6 +76,17 @@ El `lender_id` nunca se acepta como identidad confiable del cliente. Los filtros
 - No administra a otro owner.
 - No cambia su propio estado por API administrativa.
 - No ve usuarios de otros tenants.
+
+### `LENDER_VIEWER`
+
+- Cuenta reservada para la demo con datos sintéticos; no debe asignarse en
+  organizaciones con datos reales.
+- Lee el resumen, los préstamos y los prestatarios de su propio tenant.
+- La API rechaza sus métodos HTTP de escritura; `app.read_only=true` activa
+  políticas RLS restrictivas que bloquean INSERT/UPDATE/DELETE en PostgreSQL.
+- No puede cambiar su contraseña ni administrar cuentas. La cuenta debe
+  provisionarse con `must_change_password=false` mediante el proceso controlado
+  del entorno sintético; ese proceso aún está pendiente.
 
 ### `COLLECTOR`
 

@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import RequestResponseEndpoint
 
 from app.api.v1.router import router as v1_router
@@ -32,6 +33,10 @@ def create_app() -> FastAPI:
         return response
 
     application.include_router(v1_router, prefix=settings.api_v1_prefix)
+    if settings.frontend_dist_dir:
+        application.mount(
+            "/", StaticFiles(directory=settings.frontend_dist_dir, html=True), name="frontend"
+        )
     return application
 
 

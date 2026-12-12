@@ -4,7 +4,7 @@ from collections.abc import Callable
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -28,6 +28,7 @@ def _unauthorized() -> HTTPException:
 
 
 def get_current_user(
+    request: Request,
     credentials: Annotated[
         HTTPAuthorizationCredentials | None,
         Depends(bearer_scheme),
@@ -62,14 +63,27 @@ def get_current_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="La organización está inactiva.",
         )
-    if identity.is_platform_admin and identity.lender_id is None:
+    if identity.is_lender_viewer and request.method.upper() not in {"GET", "HEAD", "OPTIONS"}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="La cuenta de demostración es de solo lectura.",
+        )
+    if (
+        identity.is_platform_admin
+        and identity.lender_id is None
+        and not identity.is_lender_viewer
+    ):
         context = RlsContext(mode="platform", user_id=identity.user_id)
     else:
+        role = identity.primary_role.value if identity.primary_role else None
+        if identity.is_lender_viewer:
+            role = RoleCode.LENDER_OWNER.value
         context = RlsContext(
             mode="tenant",
             user_id=identity.user_id,
             lender_id=identity.lender_id,
-            role=identity.primary_role.value if identity.primary_role else None,
+            role=role,
+            read_only=identity.is_lender_viewer,
         )
     set_rls_context(db, context)
     return identity
@@ -93,7 +107,10 @@ def require_roles(*required: RoleCode) -> Callable[..., CurrentUser]:
     def dependency(
         current_user: Annotated[CurrentUser, Depends(require_password_changed)],
     ) -> CurrentUser:
-        if current_user.roles.isdisjoint(required) or (
+        viewer_read_access = (
+            current_user.is_lender_viewer and RoleCode.LENDER_OWNER in required
+        )
+        if (current_user.roles.isdisjoint(required) and not viewer_read_access) or (
             current_user.is_platform_admin
             and (RoleCode.PLATFORM_ADMIN not in required or current_user.lender_id is not None)
         ):

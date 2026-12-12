@@ -132,7 +132,7 @@ def list_loans(
         .where(Loan.lender_id == lender_id, Borrower.lender_id == lender_id)
     )
 
-    if actor.is_lender_owner:
+    if actor.is_lender_owner or actor.is_lender_viewer:
         pass
     elif RoleCode.COLLECTOR in actor.roles:
         statement = (
@@ -184,7 +184,7 @@ def get_loan_for_read(
         )
 
     loan = _get_tenant_loan(db, loan_id, lender_id)
-    if actor.is_lender_owner:
+    if actor.is_lender_owner or actor.is_lender_viewer:
         return loan
     if RoleCode.COLLECTOR in actor.roles:
         ensure_collector_loan_access(

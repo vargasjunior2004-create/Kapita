@@ -156,7 +156,7 @@ def _visible_borrowers(actor: CurrentUser) -> Select[Borrower]:
             detail="No autorizado para listar prestatarios.",
         )
 
-    if actor.is_lender_owner:
+    if actor.is_lender_owner or actor.is_lender_viewer:
         statement = select(Borrower).where(Borrower.lender_id == lender_id)
     elif RoleCode.COLLECTOR in actor.roles:
         statement = (
@@ -185,7 +185,7 @@ def _borrower_summaries(
     db: Session, actor: CurrentUser, borrowers: list[Borrower]
 ) -> list[BorrowerSummary]:
     portal_by_borrower: dict[UUID, BorrowerPortalSummary] = {}
-    if actor.is_lender_owner:
+    if actor.is_lender_owner or actor.is_lender_viewer:
         portal_by_borrower = _portal_summaries(db, [borrower.id for borrower in borrowers])
     return [
         _summary_from_parts(borrower, portal_by_borrower.get(borrower.id))
@@ -250,7 +250,7 @@ def get_borrower_for_read(
         )
 
     borrower = _get_tenant_borrower(db, borrower_id, lender_id)
-    if actor.is_lender_owner:
+    if actor.is_lender_owner or actor.is_lender_viewer:
         return borrower
     if RoleCode.COLLECTOR in actor.roles:
         ensure_collector_borrower_access(
