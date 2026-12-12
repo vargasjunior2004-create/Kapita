@@ -15,7 +15,7 @@ from app.db.models.lender import Lender
 from app.db.models.lender_owner_profile import LenderOwnerProfile
 from app.db.models.user import AuthSession, Role, UserAccount, UserRole
 from app.schemas.auth import UserSummary
-from app.schemas.lenders import LenderCreate, LenderStatusUpdate
+from app.schemas.lenders import LenderCreate, LenderNameUpdate, LenderStatusUpdate
 from app.schemas.users import UserCreate, UserStatusUpdate
 from app.services.audit import record_event
 
@@ -184,6 +184,50 @@ def list_lenders(db: Session, actor: CurrentUser) -> list[Lender]:
             detail="Solo el administrador de plataforma puede listar organizaciones.",
         )
     return list(db.scalars(select(Lender).order_by(Lender.name)).all())
+
+
+def get_own_lender(db: Session, actor: CurrentUser) -> Lender:
+    """Return the organization of the authenticated lender owner."""
+    if not actor.is_lender_owner or actor.lender_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Solo el prestamista puede administrar su organización.",
+        )
+
+    lender = db.get(Lender, actor.lender_id)
+    if lender is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Organización no encontrada.",
+        )
+    return lender
+
+
+def rename_own_lender(
+    db: Session,
+    actor: CurrentUser,
+    payload: LenderNameUpdate,
+) -> Lender:
+    """Rename only the organization owned by the authenticated lender owner."""
+    lender = get_own_lender(db, actor)
+    if lender.name == payload.name:
+        return lender
+
+    previous_name = lender.name
+    lender.name = payload.name
+    record_event(
+        db,
+        action="LENDER_RENAMED",
+        entity_type="lender",
+        actor=actor,
+        lender_id=lender.id,
+        entity_id=lender.id,
+        before={"name": previous_name},
+        after={"name": lender.name},
+    )
+    db.commit()
+    db.refresh(lender)
+    return lender
 
 
 def update_lender_status(

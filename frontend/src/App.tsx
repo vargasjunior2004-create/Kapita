@@ -12,12 +12,12 @@ import {
   LogOut,
   ReceiptText,
   ScrollText,
+  Settings2,
   Users,
   WalletCards,
 } from 'lucide-react';
 import {
   clearSession,
-  changePassword,
   currentUser,
   InstallmentSummary,
   login,
@@ -25,6 +25,7 @@ import {
   QueueItem,
   UserSummary,
 } from './api';
+import { LenderSettings, PasswordSettings } from './Settings';
 import { OperationsDashboard } from './Dashboard';
 import { CashSettlements } from './CashSettlements';
 import { CollectorDashboard, CollectorsWorkspace } from './Collectors';
@@ -40,7 +41,7 @@ import {
   PortfolioWorkspace,
 } from './Operations';
 
-type Section = 'dashboard' | 'collections' | 'portfolio' | 'borrowers' | 'portal' | 'borrower_loans' | 'borrower_history' | 'borrower_account' | 'reports' | 'collectors' | 'cash' | 'history' | 'security' | 'platform_dashboard' | 'platform_organizations' | 'platform_accounts' | 'platform_audit';
+type Section = 'dashboard' | 'collections' | 'portfolio' | 'borrowers' | 'portal' | 'borrower_loans' | 'borrower_history' | 'borrower_account' | 'reports' | 'collectors' | 'cash' | 'history' | 'settings' | 'security' | 'platform_dashboard' | 'platform_organizations' | 'platform_accounts' | 'platform_audit';
 
 const sectionLabels: Record<Section, string> = {
   dashboard: 'Resumen',
@@ -55,6 +56,7 @@ const sectionLabels: Record<Section, string> = {
   collectors: 'Cobradores',
   cash: 'Arqueos',
   history: 'Historial de cobros',
+  settings: 'Configuración',
   security: 'Cambiar contraseña',
   platform_dashboard: 'Dashboard',
   platform_organizations: 'Organizaciones',
@@ -75,49 +77,13 @@ const sectionIcons: Record<Section, typeof LayoutDashboard> = {
   collectors: Users,
   cash: ClipboardCheck,
   history: ReceiptText,
+  settings: Settings2,
   security: CircleUserRound,
   platform_dashboard: LayoutDashboard,
   platform_organizations: Building2,
   platform_accounts: Users,
   platform_audit: ScrollText,
 };
-
-function PasswordSettings({ onChanged, required = false }: { onChanged: () => void; required?: boolean }) {
-  const [current, setCurrent] = useState('');
-  const [next, setNext] = useState('');
-  const [confirmation, setConfirmation] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError('');
-    if (next !== confirmation) {
-      setError('Las contraseñas nuevas no coinciden.');
-      return;
-    }
-    setBusy(true);
-    try {
-      await changePassword(current, next);
-      onChanged();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'No se pudo cambiar la contraseña.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return <section className="workspace-stack">
-    <div className="page-heading"><p className="section-kicker">SEGURIDAD DE LA CUENTA</p><h2>Cambiar contraseña</h2><p className="section-copy">{required ? 'Debes cambiar tu contraseña temporal antes de continuar. ' : ''}Al guardar se cerrarán todas tus sesiones. Deberás ingresar nuevamente.</p></div>
-    <form className="surface form-stack" onSubmit={submit}>
-      <label className="field"><span>Contraseña actual</span><input type="password" autoComplete="current-password" required value={current} onChange={(event) => setCurrent(event.target.value)} /></label>
-      <label className="field"><span>Nueva contraseña</span><input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={next} onChange={(event) => setNext(event.target.value)} /></label>
-      <label className="field"><span>Confirmar nueva contraseña</span><input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} /></label>
-      {error && <p className="notice notice-error" role="alert">{error}</p>}
-      <button className="button button-dark" disabled={busy} type="submit">Guardar contraseña</button>
-    </form>
-  </section>;
-}
 
 function initialSection(user: UserSummary): Section {
   if (user.roles.includes('LENDER_VIEWER')) return 'dashboard';
@@ -301,7 +267,7 @@ function Workspace({
     : isPlatformAdmin
     ? ['platform_dashboard', 'platform_organizations', 'platform_accounts', 'platform_audit', 'security']
     : isOwner
-    ? ['dashboard', 'borrowers', 'portfolio', 'collectors', 'collections', 'cash', 'reports']
+    ? ['dashboard', 'borrowers', 'portfolio', 'collectors', 'collections', 'cash', 'reports', 'settings']
     : isCollector
       ? ['dashboard', 'portfolio', 'collections', 'history', 'cash']
       : isBorrower
@@ -430,7 +396,11 @@ function Workspace({
             </small>
           </div>
           {!isViewer && (
-            <button className="account-security" onClick={() => navigate('security')} type="button">
+            <button
+              className="account-security"
+              onClick={() => navigate(isOwner ? 'settings' : 'security')}
+              type="button"
+            >
               <KeyRound aria-hidden="true" size={16} />
               <span className="rail-text">Cambiar contraseña</span>
             </button>
@@ -512,6 +482,8 @@ function Workspace({
             <PlatformWorkspace key={section} view="accounts" />
           ) : isPlatformAdmin && section === 'platform_audit' ? (
             <PlatformWorkspace key={section} view="audit" />
+          ) : section === 'settings' && isOwner ? (
+            <LenderSettings onPasswordChanged={onPasswordChanged} />
           ) : section === 'security' ? (
             <PasswordSettings onChanged={onPasswordChanged} />
           ) : section === 'dashboard' && isViewer ? (

@@ -4,17 +4,20 @@ from uuid import UUID
 
 from fastapi import APIRouter
 
-from app.api.deps import DbSession, PlatformAdmin
+from app.api.deps import DbSession, LenderOwner, PlatformAdmin
 from app.schemas.lenders import (
     LenderCreate,
     LenderCreated,
+    LenderNameUpdate,
     LenderStatusUpdate,
     LenderSummary,
     OwnerSummary,
 )
 from app.services.accounts import (
     create_lender_with_owner,
+    get_own_lender,
     list_lenders,
+    rename_own_lender,
     update_lender_status,
 )
 
@@ -39,6 +42,22 @@ def create_lender(
 def get_lenders(current_user: PlatformAdmin, db: DbSession) -> list[LenderSummary]:
     """List lender tenants. No private financial data is exposed."""
     return [LenderSummary.model_validate(lender) for lender in list_lenders(db, current_user)]
+
+
+@router.get("/me", response_model=LenderSummary)
+def get_own_organization(current_user: LenderOwner, db: DbSession) -> LenderSummary:
+    """Return the organization managed by the authenticated lender owner."""
+    return LenderSummary.model_validate(get_own_lender(db, current_user))
+
+
+@router.patch("/me", response_model=LenderSummary)
+def rename_own_organization(
+    payload: LenderNameUpdate,
+    current_user: LenderOwner,
+    db: DbSession,
+) -> LenderSummary:
+    """Rename the organization managed by the authenticated lender owner."""
+    return LenderSummary.model_validate(rename_own_lender(db, current_user, payload))
 
 
 @router.patch("/{lender_id}/status", response_model=LenderSummary)

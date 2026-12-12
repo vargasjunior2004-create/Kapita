@@ -5,16 +5,17 @@ FastAPI sirve la API y el frontend React compilado en el mismo origen, contra el
 proyecto **Supabase staging** existente, con **solo el administrador de
 plataforma** y datos sintéticos. No usar datos reales.
 
-> Estado 2026-12-12: staging respaldado y migrado a `c6a9d8e13f42`; la imagen
-> única fue construida y probada localmente. El servicio de Render todavía no se
-> creó.
+> Estado 2026-12-12: staging respaldado y migrado a `c6a9d8e13f42`; el servicio
+> único de Render fue creado y desplegado. La migración `e4b8c1a9d7f2`
+> (configuración del prestamista) está validada localmente y pendiente de aplicar
+> en staging antes de desplegar esta versión.
 
 ## 0. Estado de staging
 
 | Elemento | Estado |
 |---|---|
 | PostgreSQL | 17.12 |
-| Migración Alembic | `c6a9d8e13f42` (head) |
+| Migración Alembic | `c6a9d8e13f42` en staging; `e4b8c1a9d7f2` pendiente |
 | Cuentas | 1 administrador de plataforma (`must_change_password=true`) |
 | Organizaciones / prestatarios / préstamos / pagos | 0 |
 | Rol `kapita_app` | `NOSUPERUSER`, `NOBYPASSRLS`, login habilitado |
@@ -41,13 +42,17 @@ porque esa ruta no existe en el contenedor. En local se puede usar
 
 ## 2. Migración y datos
 
-Ya ejecutado en staging:
+Ya ejecutado en staging para `c6a9d8e13f42`. Antes de desplegar la configuración
+del prestamista, aplicar la migración nueva:
 
 ```bash
 cd backend
 MIGRATION_DATABASE_URL='postgresql+psycopg://postgres.<REF>:<CLAVE>@...:5432/postgres?sslmode=require' \
   .venv/bin/alembic upgrade head
 ```
+
+Esto agrega la política RLS `tenant_owner_update` (`e4b8c1a9d7f2`). No requiere
+cargar datos ni recrear el administrador.
 
 Staging ya tiene el único administrador y no tiene organizaciones. No hace falta
 ejecutar el seed. Si se quisiera recrear el admin en una base nueva:
@@ -84,12 +89,15 @@ La imagen:
 No hay Static Site separado ni se configura `VITE_API_BASE_URL` en el panel.
 Render inyecta `PORT`; el `CMD` de la imagen lo usa.
 
-Pasos:
+El servicio `kapita-staging` ya fue creado con runtime Docker. Para desplegar una
+versión nueva:
 
-1. Hacer commit y push de `render.yaml` y `Dockerfile`.
-2. Render Dashboard → **New** → **Blueprint** → seleccionar el repo.
-3. Confirmar plan **Free** y aplicar. Se creará un solo servicio:
-   `https://kapita-staging.onrender.com` (el nombre puede variar si ya está ocupado).
+1. Hacer commit y push de los cambios.
+2. Aplicar la migración pendiente (sección 2) antes de habilitar la función nueva.
+3. Render redespliega automáticamente (`autoDeploy`) o usar **Manual Deploy**.
+
+La URL es `https://kapita-staging.onrender.com` (el nombre puede variar si ya
+estaba ocupado).
 
 ## 4. Variables de entorno del servicio
 

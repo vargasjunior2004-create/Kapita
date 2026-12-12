@@ -2,7 +2,7 @@
 
 ## Estado
 
-Autorizada e iniciada el 2026-12-05. No se ha desplegado Kapita ni se ha probado la restauración de un respaldo operativo. El 2026-12-10 se ejecutaron localmente la matriz de aislamiento entre organizaciones y un simulacro automatizado de respaldo/restauración con 78 verificaciones aprobadas. El 2026-12-12 se validó el aislamiento en staging mediante una base temporal eliminada al terminar; no se hizo allí un dump/restore. Ese mismo día se respaldó con `pg_dump` y se migró staging a `c6a9d8e13f42`, conservando su único admin. Siguen pendientes los controles y decisiones previos a producción. Ver [Validación de aislamiento y respaldo](isolation-and-backup-validation.md).
+Autorizada e iniciada el 2026-12-05. El entorno de **staging** fue desplegado en Render con solo el administrador de plataforma y datos sintéticos; no hay despliegue de producción ni datos reales. No se ha probado la restauración de un respaldo operativo. El 2026-12-10 se ejecutaron localmente la matriz de aislamiento entre organizaciones y un simulacro automatizado de respaldo/restauración con 78 verificaciones aprobadas. El 2026-12-12 se validó el aislamiento en staging mediante una base temporal eliminada al terminar; no se hizo allí un dump/restore. Ese mismo día se respaldó con `pg_dump` y se migró staging a `c6a9d8e13f42`, conservando su único admin. La migración local `e4b8c1a9d7f2` agrega la configuración del prestamista y está pendiente de aplicar en staging. Siguen pendientes los controles y decisiones previos a producción. Ver [Validación de aislamiento y respaldo](isolation-and-backup-validation.md).
 
 ## Protecciones implementadas
 
@@ -78,6 +78,27 @@ datos sintéticos en una base temporal de staging, que se eliminó al finalizar.
 La base principal, la cuenta del administrador y la contraseña de `kapita_app`
 no se modificaron. Ver [RLS](../rls.md) y [Validación de aislamiento y
 respaldo](isolation-and-backup-validation.md).
+
+## Configuración del prestamista
+
+El propietario de una organización (`LENDER_OWNER`) tiene un módulo **Configuración**
+que reúne dos acciones:
+
+- Editar el nombre visible de su organización. El identificador `slug` usado en el
+  login se muestra como dato de solo lectura y no cambia.
+- Cambiar su contraseña con la contraseña actual. Al guardar se revocan todas sus
+  sesiones y debe ingresar nuevamente.
+
+La API expone `GET` y `PATCH /api/v1/lenders/me`. El endpoint no acepta un
+`lender_id` del cliente: toma la organización del token autenticado. La migración
+`e4b8c1a9d7f2` agrega la política RLS `tenant_owner_update`, que solo permite
+actualizar la fila del propio `lender_id` cuando el contexto es de organización y
+el rol es `LENDER_OWNER`. Cobradores, cuentas de solo lectura, administradores de
+plataforma y otras organizaciones no pueden usar este módulo. El cambio de nombre
+se registra en `audit_events` como `LENDER_RENAMED`.
+
+La migración está validada localmente, pero **staging sigue en
+`c6a9d8e13f42`**: aplicarla antes de desplegar esta versión.
 
 ## Rol de demostración de solo lectura
 
