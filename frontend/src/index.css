@@ -2263,6 +2263,61 @@ a {
   font-size: 12px;
 }
 
+.identifier-confirmation {
+  border-left: 3px solid var(--teal);
+}
+
+.identifier-fields {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+
+.identifier-field dt {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.identifier-field dd {
+  margin: 0;
+}
+
+.identifier-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.identifier-value code {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-deep);
+  font-family: var(--mono);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.identifier-value .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.identifier-readonly {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.identifier-readonly .identifier-value code {
+  background: transparent;
+}
+
 .loading-line,
 .empty-state {
   margin: 0;

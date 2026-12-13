@@ -14,6 +14,7 @@ import {
   setUserStatus,
   UserSummary,
 } from './api';
+import { IdentifierConfirmation } from './RecordIdentifier';
 
 export type PlatformView = 'summary' | 'organizations' | 'accounts' | 'audit';
 
@@ -39,17 +40,10 @@ function Pager({ result, onPage }: { result: Page<unknown>; onPage: (page: numbe
   </nav>;
 }
 
-function suggestedSlug(value: string) {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80).replace(/-+$/g, '');
-}
-
 function OrganizationForm({ onCancel, onCreated }: {
   onCancel: () => void;
-  onCreated: (slug: string) => void;
+  onCreated: (created: { id: string; name: string; slug: string }) => void;
 }) {
-  const [slug, setSlug] = useState('');
-  const [slugEdited, setSlugEdited] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const dateParts = new Intl.DateTimeFormat('en-CA', {
@@ -70,11 +64,10 @@ function OrganizationForm({ onCancel, onCreated }: {
         owner_birth_date: String(form.get('owner_birth_date') ?? ''),
         owner_address: String(form.get('owner_address') ?? '').trim(),
         name: String(form.get('name') ?? '').trim(),
-        slug,
         owner_email: String(form.get('owner_email') ?? '').trim(),
         owner_password: String(form.get('owner_password') ?? ''),
       });
-      onCreated(created.lender.slug);
+      onCreated(created.lender);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo registrar la organización.');
     } finally {
@@ -92,14 +85,13 @@ function OrganizationForm({ onCancel, onCreated }: {
       <label className="field"><span>Número de CI</span><input name="owner_document_number" maxLength={50} required /></label>
       <label className="field"><span>Fecha de nacimiento</span><input autoComplete="bday" name="owner_birth_date" type="date" max={today} required /></label>
       <label className="field"><span>Dirección</span><input autoComplete="street-address" name="owner_address" maxLength={500} required /></label>
-      <label className="field"><span>Nombre de la organización</span><input autoComplete="organization" name="name" minLength={2} maxLength={255} required onChange={(event) => { if (!slugEdited) setSlug(suggestedSlug(event.target.value)); }} /></label>
+      <label className="field"><span>Nombre de la organización</span><input autoComplete="organization" name="name" minLength={2} maxLength={255} required /></label>
     </div>
     <div className="surface-heading">
       <h3>Datos de acceso</h3>
-      <p className="section-copy">El prestamista usará el identificador de la organización, su correo y su contraseña para ingresar.</p>
+      <p className="section-copy">El prestamista usará el identificador de la organización, su correo y su contraseña para ingresar. El identificador se genera automáticamente al guardar.</p>
     </div>
     <div className="platform-form-grid">
-      <div className="field"><label htmlFor="organization-slug">Identificador de organización</label><input id="organization-slug" aria-describedby="organization-slug-help" autoComplete="off" name="slug" minLength={3} maxLength={80} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required value={slug} onChange={(event) => { setSlugEdited(true); setSlug(event.target.value); }} /><small id="organization-slug-help">Solo letras minúsculas, números y guiones.</small></div>
       <label className="field"><span>Correo electrónico del prestamista</span><input autoComplete="email" name="owner_email" type="email" required /></label>
       <div className="field"><label htmlFor="owner-password">Contraseña temporal</label><input id="owner-password" aria-describedby="owner-password-help" autoComplete="new-password" name="owner_password" type="password" minLength={12} maxLength={128} required /><small id="owner-password-help">Mínimo 12 caracteres. Compártela por un medio seguro.</small></div>
     </div>
@@ -124,6 +116,7 @@ export function PlatformWorkspace({ view }: { view: PlatformView }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [creating, setCreating] = useState(false);
+  const [created, setCreated] = useState<{ id: string; name: string; slug: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -208,14 +201,24 @@ export function PlatformWorkspace({ view }: { view: PlatformView }) {
       <p className="section-kicker">ADMINISTRACIÓN / PLATAFORMA</p>
       <h2 id="platform-title">{title}</h2>
       <p className="section-copy">Información y gestión global de Kapita.</p>
-      {view === 'organizations' && !creating && <button className="button button-dark" onClick={() => setCreating(true)} type="button">Registrar organización</button>}
+      {view === 'organizations' && !creating && <button className="button button-dark" onClick={() => { setCreated(null); setNotice(''); setCreating(true); }} type="button">Registrar organización</button>}
     </div>
-    {view === 'organizations' && creating && <OrganizationForm onCancel={() => setCreating(false)} onCreated={(slug) => {
+    {view === 'organizations' && creating && <OrganizationForm onCancel={() => setCreating(false)} onCreated={(organization) => {
       setCreating(false);
-      setNotice(`Organización registrada. Identificador de acceso: ${slug}.`);
+      setNotice('');
+      setCreated(organization);
       setPage(1);
       setRevision((value) => value + 1);
     }} />}
+    {view === 'organizations' && created && <IdentifierConfirmation
+      title="Organización registrada"
+      name={created.name}
+      fields={[
+        { label: 'Identificador de acceso', value: created.slug },
+        { label: 'ID interno', value: created.id },
+      ]}
+      onDismiss={() => setCreated(null)}
+    />}
     {notice && <p className="notice notice-success" role="status">{notice}</p>}
     {error && <div className="notice notice-error" role="alert">{error} <button className="button button-quiet" onClick={() => setRevision((value) => value + 1)} type="button">Reintentar</button></div>}
     {loading && <div className="surface" role="status">Cargando información...</div>}

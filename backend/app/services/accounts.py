@@ -1,5 +1,7 @@
 """Tenant and user-account management with RBAC enforcement."""
 
+import re
+import unicodedata
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -105,6 +107,42 @@ def _user_summaries(
     return summaries
 
 
+MAX_LENDER_SLUG_LENGTH = 80
+FALLBACK_LENDER_SLUG = "organizacion"
+
+
+def _slug_base(name: str) -> str:
+    """Build a login-safe slug base from a free-form organization name."""
+    decomposed = unicodedata.normalize("NFKD", name)
+    ascii_name = decomposed.encode("ascii", "ignore").decode("ascii").lower()
+    base = re.sub(r"[^a-z0-9]+", "-", ascii_name).strip("-")
+    base = base[:MAX_LENDER_SLUG_LENGTH].rstrip("-")
+    return base if len(base) >= 3 else FALLBACK_LENDER_SLUG
+
+
+def _resolve_lender_slug(db: Session, payload: LenderCreate) -> str:
+    """Use the requested slug or derive a unique one from the organization name."""
+    if payload.slug is not None:
+        slug = payload.slug.strip().lower()
+        existing = db.scalar(select(Lender.id).where(func.lower(Lender.slug) == slug))
+        if existing is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Ya existe una organización con ese identificador.",
+            )
+        return slug
+
+    base = _slug_base(payload.name)
+    slug = base
+    suffix = 2
+    while db.scalar(select(Lender.id).where(func.lower(Lender.slug) == slug)) is not None:
+        tail = f"-{suffix}"
+        prefix = base[: MAX_LENDER_SLUG_LENGTH - len(tail)].rstrip("-")
+        slug = f"{prefix}{tail}"
+        suffix += 1
+    return slug
+
+
 def create_lender_with_owner(
     db: Session,
     actor: CurrentUser,
@@ -117,13 +155,7 @@ def create_lender_with_owner(
             detail="Solo el administrador de plataforma puede crear organizaciones.",
         )
 
-    slug = payload.slug.strip().lower()
-    existing = db.scalar(select(Lender).where(func.lower(Lender.slug) == slug))
-    if existing is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Ya existe una organización con ese identificador.",
-        )
+    slug = _resolve_lender_slug(db, payload)
 
     lender = Lender(name=payload.name.strip(), slug=slug, status=LenderStatus.ACTIVE)
     db.add(lender)
