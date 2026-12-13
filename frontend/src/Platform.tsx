@@ -63,6 +63,7 @@ function OrganizationForm({ onCancel, onCreated }: {
         owner_document_number: String(form.get('owner_document_number') ?? '').trim(),
         owner_birth_date: String(form.get('owner_birth_date') ?? ''),
         owner_address: String(form.get('owner_address') ?? '').trim(),
+        owner_phone: String(form.get('owner_phone') ?? '').trim(),
         name: String(form.get('name') ?? '').trim(),
         owner_email: String(form.get('owner_email') ?? '').trim(),
         owner_password: String(form.get('owner_password') ?? ''),
@@ -85,6 +86,7 @@ function OrganizationForm({ onCancel, onCreated }: {
       <label className="field"><span>Número de CI</span><input name="owner_document_number" maxLength={50} required /></label>
       <label className="field"><span>Fecha de nacimiento</span><input autoComplete="bday" name="owner_birth_date" type="date" max={today} required /></label>
       <label className="field"><span>Dirección</span><input autoComplete="street-address" name="owner_address" maxLength={500} required /></label>
+      <label className="field"><span>Número de celular</span><input autoComplete="tel" inputMode="tel" maxLength={20} name="owner_phone" pattern="(?:\+591[\s.-]?)?[0-9](?:[\s.-]?[0-9]){7}" placeholder="+591 71234567" required title="8 dígitos, con o sin el prefijo +591" /></label>
       <label className="field"><span>Nombre de la organización</span><input autoComplete="organization" name="name" minLength={2} maxLength={255} required /></label>
     </div>
     <div className="surface-heading">

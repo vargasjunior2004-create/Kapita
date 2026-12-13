@@ -11,10 +11,12 @@ from app.schemas.lenders import (
     LenderNameUpdate,
     LenderStatusUpdate,
     LenderSummary,
+    OwnerProfileSummary,
     OwnerSummary,
 )
 from app.services.accounts import (
     create_lender_with_owner,
+    get_lender_owner_profile,
     get_own_lender,
     list_lenders,
     rename_own_lender,
@@ -58,6 +60,16 @@ def rename_own_organization(
 ) -> LenderSummary:
     """Rename the organization managed by the authenticated lender owner."""
     return LenderSummary.model_validate(rename_own_lender(db, current_user, payload))
+
+
+@router.get("/{lender_id}/owner", response_model=OwnerProfileSummary)
+def get_owner_profile(
+    lender_id: UUID,
+    current_user: PlatformAdmin,
+    db: DbSession,
+) -> OwnerProfileSummary:
+    """Return the owner contact details of one organization for administrative follow-up."""
+    return get_lender_owner_profile(db, current_user, lender_id)
 
 
 @router.patch("/{lender_id}/status", response_model=LenderSummary)

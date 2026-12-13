@@ -10,7 +10,11 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, mo
 from app.db.models.enums import LenderStatus
 from app.schemas.auth import LENDER_SLUG_PATTERN
 from app.schemas.borrowers import normalize_document_number, normalize_full_name
-from app.schemas.validators import MAX_PASSWORD_LENGTH, validate_new_password
+from app.schemas.validators import (
+    MAX_PASSWORD_LENGTH,
+    normalize_bolivian_mobile,
+    validate_new_password,
+)
 
 
 class LenderCreate(BaseModel):
@@ -33,6 +37,7 @@ class LenderCreate(BaseModel):
     owner_document_number: str | None = Field(default=None, min_length=1, max_length=50)
     owner_birth_date: date | None = None
     owner_address: str | None = Field(default=None, min_length=1, max_length=500)
+    owner_phone: str | None = Field(default=None, max_length=30)
 
     @field_validator("name", "owner_full_name")
     @classmethod
@@ -66,11 +71,25 @@ class LenderCreate(BaseModel):
             raise ValueError("La fecha de nacimiento no puede ser futura.")
         return value
 
+    @field_validator("owner_phone")
+    @classmethod
+    def validate_phone(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return normalize_bolivian_mobile(value)
+
     @model_validator(mode="after")
     def validate_owner_profile(self) -> Self:
-        values = (self.owner_document_number, self.owner_birth_date, self.owner_address)
+        values = (
+            self.owner_document_number,
+            self.owner_birth_date,
+            self.owner_address,
+            self.owner_phone,
+        )
         if any(value is not None for value in values) and any(value is None for value in values):
-            raise ValueError("Debe proporcionar CI, fecha de nacimiento y dirección juntos.")
+            raise ValueError(
+                "Debe proporcionar CI, fecha de nacimiento, dirección y número de celular juntos."
+            )
         return self
 
     @field_validator("owner_password")
@@ -116,6 +135,20 @@ class OwnerSummary(BaseModel):
     id: UUID
     email: EmailStr
     full_name: str | None
+
+
+class OwnerProfileSummary(BaseModel):
+    """Contact details of a tenant owner, for administrative follow-up."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    user_account_id: UUID
+    email: EmailStr
+    full_name: str | None
+    document_number: str
+    birth_date: date
+    address: str
+    phone: str | None
 
 
 class LenderCreated(BaseModel):

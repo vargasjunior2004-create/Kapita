@@ -17,7 +17,12 @@ from app.db.models.lender import Lender
 from app.db.models.lender_owner_profile import LenderOwnerProfile
 from app.db.models.user import AuthSession, Role, UserAccount, UserRole
 from app.schemas.auth import UserSummary
-from app.schemas.lenders import LenderCreate, LenderNameUpdate, LenderStatusUpdate
+from app.schemas.lenders import (
+    LenderCreate,
+    LenderNameUpdate,
+    LenderStatusUpdate,
+    OwnerProfileSummary,
+)
 from app.schemas.users import UserCreate, UserStatusUpdate
 from app.services.audit import record_event
 
@@ -175,6 +180,7 @@ def create_lender_with_owner(
         payload.owner_document_number is not None
         and payload.owner_birth_date is not None
         and payload.owner_address is not None
+        and payload.owner_phone is not None
     ):
         db.add(
             LenderOwnerProfile(
@@ -182,6 +188,7 @@ def create_lender_with_owner(
                 document_number=payload.owner_document_number,
                 birth_date=payload.owner_birth_date,
                 address=payload.owner_address,
+                phone=payload.owner_phone,
             )
         )
 
@@ -206,6 +213,41 @@ def create_lender_with_owner(
     db.refresh(lender)
     db.refresh(owner)
     return lender, owner
+
+
+def get_lender_owner_profile(
+    db: Session,
+    actor: CurrentUser,
+    lender_id: UUID,
+) -> OwnerProfileSummary:
+    """Return the registered contact details of a tenant owner (platform admin)."""
+    if not actor.is_platform_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Solo el administrador de plataforma puede consultar los datos del prestamista.",
+        )
+
+    row = db.execute(
+        select(UserAccount, LenderOwnerProfile)
+        .join(LenderOwnerProfile, LenderOwnerProfile.owner_user_id == UserAccount.id)
+        .where(UserAccount.lender_id == lender_id)
+        .order_by(LenderOwnerProfile.owner_user_id)
+    ).first()
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="El prestamista no tiene datos de contacto registrados.",
+        )
+    account, profile = row
+    return OwnerProfileSummary(
+        user_account_id=account.id,
+        email=account.email,
+        full_name=account.full_name,
+        document_number=profile.document_number,
+        birth_date=profile.birth_date,
+        address=profile.address,
+        phone=profile.phone,
+    )
 
 
 def list_lenders(db: Session, actor: CurrentUser) -> list[Lender]:
