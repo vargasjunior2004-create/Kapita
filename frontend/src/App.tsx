@@ -172,7 +172,13 @@ function LoginView({
             </label>
             <label className="field">
               <span>Correo electrónico</span>
-              <input autoComplete="username" name="email" required type="email" />
+              <input
+                autoComplete="username"
+                name="email"
+                placeholder="Ingresa tu correo electrónico"
+                required
+                type="email"
+              />
             </label>
             <div className="field">
               <label htmlFor="login-password">Contraseña</label>
@@ -181,6 +187,7 @@ function LoginView({
                   autoComplete="current-password"
                   id="login-password"
                   name="password"
+                  placeholder="Ingresa tu contraseña"
                   required
                   type={showPassword ? 'text' : 'password'}
                 />

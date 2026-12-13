@@ -2480,6 +2480,10 @@ a {
   margin-top: 27px;
 }
 
+.login-form input::placeholder {
+  font-style: italic;
+}
+
 .login-password {
   position: relative;
 }
