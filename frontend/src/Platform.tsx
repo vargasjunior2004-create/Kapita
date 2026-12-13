@@ -78,7 +78,7 @@ function OrganizationForm({ onCancel, onCreated }: {
 
   return <form className="surface form-stack" onSubmit={(event) => void submit(event)}>
     <div className="surface-heading">
-      <h3>Registrar organización</h3>
+      <h3>Registrar nueva organización</h3>
       <p className="section-copy">Primero registra los datos del prestamista y después los de su organización.</p>
     </div>
     <div className="platform-form-grid">
@@ -86,7 +86,7 @@ function OrganizationForm({ onCancel, onCreated }: {
       <label className="field"><span>Número de CI</span><input name="owner_document_number" maxLength={50} required /></label>
       <label className="field"><span>Fecha de nacimiento</span><input autoComplete="bday" name="owner_birth_date" type="date" max={today} required /></label>
       <label className="field"><span>Dirección</span><input autoComplete="street-address" name="owner_address" maxLength={500} required /></label>
-      <label className="field"><span>Número de celular</span><input autoComplete="tel" inputMode="tel" maxLength={20} name="owner_phone" pattern="(?:\+591[\s.-]?)?[0-9](?:[\s.-]?[0-9]){7}" placeholder="+591 71234567" required title="8 dígitos, con o sin el prefijo +591" /></label>
+      <label className="field"><span>Número de celular</span><input autoComplete="tel" inputMode="tel" maxLength={20} name="owner_phone" pattern="(?:\+591[\s.-]?)?[0-9](?:[\s.-]?[0-9]){7}" required title="8 dígitos, con o sin el prefijo +591" /></label>
       <label className="field"><span>Nombre de la organización</span><input autoComplete="organization" name="name" minLength={2} maxLength={255} required /></label>
     </div>
     <div className="surface-heading">
