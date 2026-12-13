@@ -40,6 +40,47 @@ function Pager({ result, onPage }: { result: Page<unknown>; onPage: (page: numbe
   </nav>;
 }
 
+type StatusFilter = '' | 'ACTIVE' | 'SUSPENDED';
+
+type SearchCriteria = {
+  query: string;
+  status: StatusFilter;
+};
+
+function PlatformSearchForm({
+  busy,
+  label,
+  query,
+  status,
+  onQueryChange,
+  onStatusChange,
+  onSubmit,
+}: {
+  busy: boolean;
+  label: string;
+  query: string;
+  status: StatusFilter;
+  onQueryChange: (value: string) => void;
+  onStatusChange: (value: StatusFilter) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+}) {
+  return <form className="borrower-search-form platform-search-form" onSubmit={onSubmit}>
+    <label className="field">
+      <span>{label}</span>
+      <input maxLength={255} value={query} onChange={(event) => onQueryChange(event.target.value)} />
+    </label>
+    <label className="field">
+      <span>Estado</span>
+      <select value={status} onChange={(event) => onStatusChange(event.target.value as StatusFilter)}>
+        <option value="">Todas</option>
+        <option value="ACTIVE">Activas</option>
+        <option value="SUSPENDED">Suspendidas</option>
+      </select>
+    </label>
+    <button className="button button-dark" disabled={busy} type="submit">Buscar</button>
+  </form>;
+}
+
 function OrganizationForm({ onCancel, onCreated }: {
   onCancel: () => void;
   onCreated: (created: { id: string; name: string; slug: string }) => void;
@@ -119,24 +160,44 @@ export function PlatformWorkspace({ view }: { view: PlatformView }) {
   const [notice, setNotice] = useState('');
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<{ id: string; name: string; slug: string } | null>(null);
+  const [organizationQuery, setOrganizationQuery] = useState('');
+  const [organizationStatus, setOrganizationStatusFilter] = useState<StatusFilter>('');
+  const [organizationSearch, setOrganizationSearch] = useState<SearchCriteria | null>(null);
+  const [accountQuery, setAccountQuery] = useState('');
+  const [accountStatus, setAccountStatus] = useState<StatusFilter>('');
+  const [accountSearch, setAccountSearch] = useState<SearchCriteria | null>(null);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
     setError('');
+    if (view === 'organizations' && !organizationSearch) {
+      setOrganizations(null);
+      setAccounts([]);
+      setLoading(false);
+      return () => { active = false; };
+    }
+    if (view === 'accounts' && !accountSearch) {
+      setAccounts([]);
+      setLoading(false);
+      return () => { active = false; };
+    }
+    setLoading(true);
     async function load() {
       try {
         if (view === 'summary') {
           const result = await getPlatformSummary();
           if (active) setSummary(result);
-        } else if (view === 'organizations') {
-          const [result, users] = await Promise.all([getPlatformOrganizations(page), getUsers('LENDER_OWNER')]);
+        } else if (view === 'organizations' && organizationSearch) {
+          const [result, users] = await Promise.all([
+            getPlatformOrganizations(page, organizationSearch.query, organizationSearch.status),
+            getUsers('LENDER_OWNER'),
+          ]);
           if (active) {
             setOrganizations(result);
             setAccounts(users.filter((user) => user.roles.includes('LENDER_OWNER')));
           }
-        } else if (view === 'accounts') {
-          const users = await getUsers('LENDER_OWNER');
+        } else if (view === 'accounts' && accountSearch) {
+          const users = await getUsers('LENDER_OWNER', accountSearch.query, accountSearch.status);
           if (active) setAccounts(users.filter((user) => user.roles.includes('LENDER_OWNER')));
         } else {
           const result = await getPlatformAudit(page);
@@ -150,7 +211,7 @@ export function PlatformWorkspace({ view }: { view: PlatformView }) {
     }
     void load();
     return () => { active = false; };
-  }, [view, page, revision]);
+  }, [view, page, revision, organizationSearch, accountSearch]);
 
   async function changeOrganization(organization: PlatformOrganization) {
     const active = organization.status !== 'ACTIVE';
@@ -186,6 +247,20 @@ export function PlatformWorkspace({ view }: { view: PlatformView }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  function searchOrganizations(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPage(1);
+    setCreated(null);
+    setNotice('');
+    setOrganizationSearch({ query: organizationQuery.trim(), status: organizationStatus });
+  }
+
+  function searchAccounts(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setNotice('');
+    setAccountSearch({ query: accountQuery.trim(), status: accountStatus });
   }
 
   const title = view === 'summary' ? 'Resumen de la plataforma'
@@ -231,36 +306,70 @@ export function PlatformWorkspace({ view }: { view: PlatformView }) {
         <strong>{new Intl.NumberFormat('es-BO').format(value)}</strong>
       </article>)}
     </div>}
-    {!loading && !error && view === 'organizations' && organizations && <div className="surface">
-      {organizations.items.length === 0 ? <p>No hay organizaciones registradas.</p> : <table className="platform-table">
-        <thead><tr><th>Organización</th><th>Prestamista propietario</th><th>Registro</th><th>Estado</th><th>Acción</th></tr></thead>
-        <tbody>{organizations.items.map((organization) => {
-          const owners = accounts.filter((account) => account.lender_id === organization.id);
-          return <tr key={organization.id}>
-            <td data-label="Organización"><div><strong>{organization.name}</strong><small>Acceso: {organization.slug}</small><small>UUID: {organization.id}</small></div></td>
-            <td data-label="Prestamista propietario">{owners.length ? owners.map((owner) => owner.full_name || owner.email).join(', ') : 'Sin propietario'}</td>
-            <td data-label="Registro">{dateTime(organization.created_at)}</td>
-            <td data-label="Estado"><span className={`status-tag ${organization.status.toLowerCase()}`}>{statusLabel(organization.status)}</span></td>
-            <td data-label="Acción"><button className="button button-outline button-small" disabled={busy} onClick={() => void changeOrganization(organization)} type="button">{organization.status === 'ACTIVE' ? 'Suspender' : 'Reactivar'}</button></td>
-          </tr>;
-        })}</tbody>
-      </table>}
-      <Pager result={organizations} onPage={setPage} />
+    {!loading && !error && view === 'organizations' && <div className="surface">
+      <PlatformSearchForm
+        busy={loading}
+        label="Organización o identificador"
+        onQueryChange={setOrganizationQuery}
+        onStatusChange={setOrganizationStatusFilter}
+        onSubmit={searchOrganizations}
+        query={organizationQuery}
+        status={organizationStatus}
+      />
+      {!organizationSearch ? (
+        <p className="section-copy">Pulsa Buscar para consultar las organizaciones.</p>
+      ) : !organizations ? (
+        <p className="section-copy">Cargando organizaciones...</p>
+      ) : organizations.items.length === 0 ? (
+        <p>No se encontraron organizaciones para esta búsqueda.</p>
+      ) : <>
+        <p className="section-copy">{organizations.total} {organizations.total === 1 ? 'resultado' : 'resultados'}</p>
+        <table className="platform-table">
+          <thead><tr><th>Organización</th><th>Prestamista propietario</th><th>Registro</th><th>Estado</th><th>Acción</th></tr></thead>
+          <tbody>{organizations.items.map((organization) => {
+            const owners = accounts.filter((account) => account.lender_id === organization.id);
+            return <tr key={organization.id}>
+              <td data-label="Organización"><div><strong>{organization.name}</strong><small>Acceso: {organization.slug}</small><small>UUID: {organization.id}</small></div></td>
+              <td data-label="Prestamista propietario">{owners.length ? owners.map((owner) => owner.full_name || owner.email).join(', ') : 'Sin propietario'}</td>
+              <td data-label="Registro">{dateTime(organization.created_at)}</td>
+              <td data-label="Estado"><span className={`status-tag ${organization.status.toLowerCase()}`}>{statusLabel(organization.status)}</span></td>
+              <td data-label="Acción"><button className="button button-outline button-small" disabled={busy} onClick={() => void changeOrganization(organization)} type="button">{organization.status === 'ACTIVE' ? 'Suspender' : 'Reactivar'}</button></td>
+            </tr>;
+          })}</tbody>
+        </table>
+        <Pager result={organizations} onPage={setPage} />
+      </>}
     </div>}
     {!loading && !error && view === 'accounts' && <div className="surface">
       <p className="section-copy">Una organización suspendida bloquea el acceso aunque la cuenta esté activa.</p>
-      {accounts.length === 0 ? <p>No hay cuentas de prestamistas registradas.</p> : <table className="platform-table">
-        <thead><tr><th>Prestamista</th><th>Correo</th><th>Organización</th><th>Estado</th><th>Acción</th></tr></thead>
-        <tbody>{accounts.map((account) => <tr key={account.id}>
-          <td data-label="Prestamista">{account.full_name || 'Sin nombre'}</td>
-          <td data-label="Correo">{account.email}</td>
-          <td data-label="Organización">{account.lender_name || 'Sin organización'}</td>
-          <td data-label="Estado"><span className={`status-tag ${account.status.toLowerCase()}`}>{statusLabel(account.status)}</span></td>
-          <td data-label="Acción">{account.platform_manageable === false
-            ? <span>Requiere revisión de permisos</span>
-            : <button className="button button-outline button-small" disabled={busy} onClick={() => void changeAccount(account)} type="button">{account.status === 'ACTIVE' ? 'Suspender' : 'Reactivar'}</button>}</td>
-        </tr>)}</tbody>
-      </table>}
+      <PlatformSearchForm
+        busy={loading}
+        label="Prestamista o correo"
+        onQueryChange={setAccountQuery}
+        onStatusChange={setAccountStatus}
+        onSubmit={searchAccounts}
+        query={accountQuery}
+        status={accountStatus}
+      />
+      {!accountSearch ? (
+        <p className="section-copy">Pulsa Buscar para consultar los prestamistas.</p>
+      ) : accounts.length === 0 ? (
+        <p>No se encontraron prestamistas para esta búsqueda.</p>
+      ) : <>
+        <p className="section-copy">{accounts.length} {accounts.length === 1 ? 'resultado' : 'resultados'}</p>
+        <table className="platform-table">
+          <thead><tr><th>Prestamista</th><th>Correo</th><th>Organización</th><th>Estado</th><th>Acción</th></tr></thead>
+          <tbody>{accounts.map((account) => <tr key={account.id}>
+            <td data-label="Prestamista">{account.full_name || 'Sin nombre'}</td>
+            <td data-label="Correo">{account.email}</td>
+            <td data-label="Organización">{account.lender_name || 'Sin organización'}</td>
+            <td data-label="Estado"><span className={`status-tag ${account.status.toLowerCase()}`}>{statusLabel(account.status)}</span></td>
+            <td data-label="Acción">{account.platform_manageable === false
+              ? <span>Requiere revisión de permisos</span>
+              : <button className="button button-outline button-small" disabled={busy} onClick={() => void changeAccount(account)} type="button">{account.status === 'ACTIVE' ? 'Suspender' : 'Reactivar'}</button>}</td>
+          </tr>)}</tbody>
+        </table>
+      </>}
     </div>}
     {!loading && !error && view === 'audit' && audit && <div className="surface">
       {audit.items.length === 0 ? <p>No hay acciones registradas.</p> : <table className="platform-table">

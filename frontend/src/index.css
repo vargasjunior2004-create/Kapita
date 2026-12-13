@@ -1865,6 +1865,10 @@ a {
   gap: 12px;
 }
 
+.platform-search-form {
+  margin-bottom: 18px;
+}
+
 .borrower-pagination {
   display: flex;
   flex-wrap: wrap;

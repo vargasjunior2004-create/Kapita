@@ -1,11 +1,12 @@
 """Account management endpoints."""
 
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Query, Response, status
 
 from app.api.deps import AccountManager, DbSession, LenderOwner
-from app.db.models.enums import RoleCode
+from app.db.models.enums import RoleCode, UserStatus
 from app.schemas.auth import UserSummary
 from app.schemas.users import PasswordResetRequest, UserCreate, UserStatusUpdate
 from app.services.accounts import (
@@ -36,9 +37,18 @@ def get_users(
     db: DbSession,
     lender_id: UUID | None = None,
     role_code: RoleCode | None = None,
+    query: str = Query(default="", max_length=255),
+    status_filter: Annotated[UserStatus | None, Query(alias="status")] = None,
 ) -> list[UserSummary]:
     """List accounts visible to a platform admin or lender owner."""
-    return list_users(db, current_user, lender_id=lender_id, role_code=role_code)
+    return list_users(
+        db,
+        current_user,
+        lender_id=lender_id,
+        role_code=role_code,
+        query=query,
+        status_filter=status_filter,
+    )
 
 
 @router.patch("/{user_id}/status", response_model=UserSummary)

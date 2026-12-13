@@ -688,17 +688,24 @@ export async function downloadExportReport(snapshotId: string, format: 'xlsx' | 
   return response.blob();
 }
 
-export function getUsers(roleCode?: RoleCode) {
-  const query = roleCode ? `?role_code=${encodeURIComponent(roleCode)}` : '';
-  return request<UserSummary[]>(`/users${query}`);
+export function getUsers(roleCode?: RoleCode, query = '', status = '') {
+  const params = new URLSearchParams();
+  if (roleCode) params.set('role_code', roleCode);
+  if (query) params.set('query', query);
+  if (status) params.set('status', status);
+  const queryString = params.toString();
+  return request<UserSummary[]>(`/users${queryString ? `?${queryString}` : ''}`);
 }
 
 export function getPlatformSummary() {
   return request<PlatformSummary>('/platform/summary');
 }
 
-export function getPlatformOrganizations(page: number) {
-  return request<Page<PlatformOrganization>>(`/platform/organizations?page=${page}`);
+export function getPlatformOrganizations(page: number, query = '', status = '') {
+  const params = new URLSearchParams({ page: String(page) });
+  if (query) params.set('query', query);
+  if (status) params.set('status', status);
+  return request<Page<PlatformOrganization>>(`/platform/organizations?${params}`);
 }
 
 export function getPlatformAudit(page: number) {

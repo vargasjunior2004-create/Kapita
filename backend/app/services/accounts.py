@@ -25,6 +25,7 @@ from app.schemas.lenders import (
 )
 from app.schemas.users import UserCreate, UserStatusUpdate
 from app.services.audit import record_event
+from app.services.search import apply_text_search
 
 
 def normalize_email(email: str) -> str:
@@ -432,6 +433,8 @@ def list_users(
     actor: CurrentUser,
     lender_id: UUID | None = None,
     role_code: RoleCode | None = None,
+    query: str | None = None,
+    status_filter: UserStatus | None = None,
 ) -> list[UserSummary]:
     """List accounts visible to the actor."""
     statement = select(UserAccount).order_by(UserAccount.created_at)
@@ -462,6 +465,13 @@ def list_users(
             )
             .exists()
         )
+    statement = apply_text_search(
+        statement,
+        (UserAccount.full_name, UserAccount.email),
+        query,
+    )
+    if status_filter is not None:
+        statement = statement.where(UserAccount.status == status_filter)
     return _user_summaries(
         db, list(db.scalars(statement).all()), platform_view=actor.is_platform_admin
     )

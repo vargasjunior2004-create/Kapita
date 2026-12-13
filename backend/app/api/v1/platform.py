@@ -1,6 +1,7 @@
 """Platform-wide administrative summaries."""
 
 from datetime import datetime
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Query
@@ -13,6 +14,7 @@ from app.db.models.enums import LenderStatus, RoleCode
 from app.db.models.lender import Lender
 from app.db.models.user import UserAccount
 from app.services.accounts import lender_owner_account_filter
+from app.services.search import apply_text_search
 
 router = APIRouter(prefix="/platform", tags=["platform"])
 
@@ -85,11 +87,20 @@ def platform_organizations(
     db: DbSession,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=25, ge=1, le=100),
+    query: str = Query(default="", max_length=255),
+    status_filter: Annotated[LenderStatus | None, Query(alias="status")] = None,
 ) -> OrganizationPage:
     """List organization metadata without tenant operational data."""
+    statement = apply_text_search(
+        select(Lender),
+        (Lender.name, Lender.slug),
+        query,
+    )
+    if status_filter is not None:
+        statement = statement.where(Lender.status == status_filter)
+    total = db.execute(select(func.count()).select_from(statement.subquery())).scalar_one()
     lenders = db.scalars(
-        select(Lender)
-        .order_by(Lender.name, Lender.id)
+        statement.order_by(Lender.name, Lender.id)
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).all()
@@ -104,7 +115,7 @@ def platform_organizations(
             )
             for lender in lenders
         ],
-        total=db.execute(select(func.count(Lender.id))).scalar_one(),
+        total=total,
         page=page,
         page_size=page_size,
     )
