@@ -35,6 +35,7 @@ from app.services.authorization import (
     ensure_borrower_self_access,
     ensure_collector_borrower_access,
 )
+from app.services.search import apply_text_search
 
 
 def _require_owner(actor: CurrentUser) -> UUID:
@@ -218,7 +219,7 @@ def search_borrowers(
             "document": Borrower.document_number,
             "phone": Borrower.phone,
         }[field]
-        statement = statement.where(column.icontains(term, autoescape=True))
+        statement = apply_text_search(statement, (column,), term)
     total = db.scalar(select(func.count()).select_from(statement.subquery()))
     assert total is not None
     borrowers = list(
