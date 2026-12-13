@@ -185,7 +185,7 @@ export interface LenderProfile {
 
 export interface OrganizationRegistration {
   name: string;
-  slug: string;
+  slug?: string;
   owner_full_name: string;
   owner_document_number: string;
   owner_birth_date: string;

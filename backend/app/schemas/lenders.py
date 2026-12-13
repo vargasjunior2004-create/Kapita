@@ -17,11 +17,15 @@ class LenderCreate(BaseModel):
     """Create a tenant together with its first owner account."""
 
     name: str = Field(min_length=2, max_length=255)
-    slug: str = Field(
+    slug: str | None = Field(
+        default=None,
         min_length=3,
         max_length=80,
         pattern=LENDER_SLUG_PATTERN,
-        description="Identificador estable usado en el login de usuarios del tenant.",
+        description=(
+            "Identificador estable usado en el login de usuarios del tenant. "
+            "Si se omite, se genera automáticamente a partir del nombre."
+        ),
     )
     owner_email: EmailStr
     owner_full_name: str = Field(min_length=2, max_length=255)

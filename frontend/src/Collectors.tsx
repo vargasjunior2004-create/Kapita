@@ -24,6 +24,7 @@ import {
 } from './api';
 import { AssignmentsPanel } from './Operations';
 import { cashDateTime, cashMoney } from './cashFormatting';
+import { IdentifierConfirmation, RecordIdentifier } from './RecordIdentifier';
 
 function localToday() {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -224,6 +225,7 @@ export function CollectorsWorkspace({ onCash }: { onCash: (collectorId: string) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [created, setCreated] = useState<{ id: string; name: string } | null>(null);
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
@@ -245,13 +247,13 @@ export function CollectorsWorkspace({ onCash }: { onCash: (collectorId: string) 
     const form = new FormData(event.currentTarget);
     setBusy(true); setError(''); setNotice('');
     try {
-      await createCollector({
+      const collector = await createCollector({
         full_name: String(form.get('full_name') || ''),
         email: String(form.get('email') || ''),
         password: String(form.get('password') || ''),
       });
       setShowCreate(false);
-      setNotice('Cobrador creado correctamente.');
+      setCreated({ id: collector.id, name: collector.full_name || collector.email });
       setVersion((value) => value + 1);
     } catch (cause) { setError(errorText(cause)); }
     finally { setBusy(false); }
@@ -272,7 +274,13 @@ export function CollectorsWorkspace({ onCash }: { onCash: (collectorId: string) 
   }
   return (
     <section className="workspace-stack">
-      <div className="page-heading page-heading-row"><div><p className="section-kicker">EQUIPO</p><h2>Cobradores</h2><p className="section-copy">Administra cuentas, cartera y rendiciones.</p></div><button className="button button-dark" onClick={() => setShowCreate(!showCreate)} type="button">{showCreate ? 'Cerrar' : '+ Agregar cobrador'}</button></div>
+      <div className="page-heading page-heading-row"><div><p className="section-kicker">EQUIPO</p><h2>Cobradores</h2><p className="section-copy">Administra cuentas, cartera y rendiciones.</p></div><button className="button button-dark" onClick={() => { setCreated(null); setShowCreate(!showCreate); }} type="button">{showCreate ? 'Cerrar' : '+ Agregar cobrador'}</button></div>
+      {created && <IdentifierConfirmation
+        title="Cobrador registrado"
+        name={created.name}
+        fields={[{ label: 'ID del cobrador', value: created.id }]}
+        onDismiss={() => setCreated(null)}
+      />}
       {notice && <p className="notice notice-success" role="status">{notice}</p>}
       {error && <p className="notice notice-error" role="alert">{error}</p>}
       {showCreate && (
@@ -364,7 +372,7 @@ function CollectorDetail({ collector, onBack, onCash }: {
   return (
     <section className="workspace-stack">
       <button className="back-link" onClick={onBack} type="button">← Volver a cobradores</button>
-      <div className="page-heading page-heading-row"><div><p className="section-kicker">COBRADOR</p><h2>{collector.full_name || collector.email}</h2><p className="section-copy">{collector.email} · {collector.status}</p></div><button className="button button-dark" onClick={() => onCash(collector.id)} type="button">Ver arqueos</button></div>
+      <div className="page-heading page-heading-row"><div><p className="section-kicker">COBRADOR</p><h2>{collector.full_name || collector.email}</h2><p className="section-copy">{collector.email} · {collector.status}</p><RecordIdentifier label="ID del cobrador" value={collector.id} /></div><button className="button button-dark" onClick={() => onCash(collector.id)} type="button">Ver arqueos</button></div>
       {error && <p className="notice notice-error" role="alert">{error}</p>}
       <form className="reports-filters" onSubmit={(event) => { event.preventDefault(); setSearch(query.trim()); setPage(1); setSelectedLoan(null); }}>
         <label className="field"><span>Buscar prestatario por nombre, documento o teléfono</span><input value={query} onChange={(event) => setQuery(event.target.value)} /></label>

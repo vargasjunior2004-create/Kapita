@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { cashDateTime } from './cashFormatting';
+import { IdentifierConfirmation, RecordIdentifier } from './RecordIdentifier';
 import {
   ApiError,
   applyCredit,
@@ -219,7 +220,7 @@ export function BorrowersWorkspace({ refreshKey }: { refreshKey: number }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState('');
+  const [saved, setSaved] = useState<{ id: string; name: string } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [manageError, setManageError] = useState('');
   const [manageSaved, setManageSaved] = useState('');
@@ -258,7 +259,7 @@ export function BorrowersWorkspace({ refreshKey }: { refreshKey: number }) {
     event.preventDefault();
     setSaving(true);
     setError('');
-    setSaved('');
+    setSaved(null);
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const payload = {
@@ -269,7 +270,7 @@ export function BorrowersWorkspace({ refreshKey }: { refreshKey: number }) {
     };
     try {
       const borrower = await createBorrower(payload);
-      setSaved(`Prestatario ${borrower.full_name} agregado.`);
+      setSaved({ id: borrower.id, name: borrower.full_name });
       formElement.reset();
       setSearchText('');
       setSearchField('name');
@@ -378,14 +379,14 @@ export function BorrowersWorkspace({ refreshKey }: { refreshKey: number }) {
             </div>
             <button className="button button-primary" onClick={() => {
               setError('');
-              setSaved('');
+              setSaved(null);
               setView('create');
             }} type="button">+ Agregar prestatario</button>
           </div>
           <form className="borrower-search-form" onSubmit={(event) => {
             event.preventDefault();
             setSelectedId(null);
-            setSaved('');
+            setSaved(null);
             setSearch({ field: searchField, query: searchText.trim(), page: 1 });
           }}>
             <label className="field">
@@ -405,7 +406,12 @@ export function BorrowersWorkspace({ refreshKey }: { refreshKey: number }) {
             </label>
             <button className="button button-dark" disabled={loading} type="submit">Buscar</button>
           </form>
-          {saved && <p className="success-message" role="status">{saved}</p>}
+          {saved && <IdentifierConfirmation
+            title="Prestatario registrado"
+            name={saved.name}
+            fields={[{ label: 'ID del prestatario', value: saved.id }]}
+            onDismiss={() => setSaved(null)}
+          />}
           {searchError && <ErrorNotice>{searchError}</ErrorNotice>}
           {!search ? (
             <p className="section-copy">Pulsa Buscar para consultar los prestatarios.</p>
@@ -499,6 +505,7 @@ export function BorrowersWorkspace({ refreshKey }: { refreshKey: number }) {
             <div className="surface-heading">
               <span className="eyebrow-index">DATOS DEL PRESTATARIO</span>
               <h3>Editar {selectedBorrower.full_name}</h3>
+              <RecordIdentifier label="ID del prestatario" value={selectedBorrower.id} />
             </div>
             <label className="field">
               <span>Nombre completo</span>
