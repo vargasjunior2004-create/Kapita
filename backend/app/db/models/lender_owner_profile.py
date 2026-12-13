@@ -20,3 +20,4 @@ class LenderOwnerProfile(Base):
     document_number: Mapped[str] = mapped_column(String(50), nullable=False)
     birth_date: Mapped[date] = mapped_column(Date, nullable=False)
     address: Mapped[str] = mapped_column(String(500), nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(20), nullable=True)

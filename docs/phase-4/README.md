@@ -60,6 +60,7 @@ Implementar identidad, sesiones, roles y aislamiento multi-prestamista en FastAP
 | `POST` | `/api/v1/auth/change-password` | Autenticado | Solo la propia cuenta; invalida sesiones |
 | `POST` | `/api/v1/lenders` | `PLATFORM_ADMIN` | Crea tenant + propietario |
 | `GET` | `/api/v1/lenders` | `PLATFORM_ADMIN` | Solo metadatos de tenants |
+| `GET` | `/api/v1/lenders/{id}/owner` | `PLATFORM_ADMIN` | Datos de contacto del propietario, incluido el celular |
 | `PATCH` | `/api/v1/lenders/{id}/status` | `PLATFORM_ADMIN` | Revoca sesiones si desactiva |
 | `POST` | `/api/v1/users` | `LENDER_OWNER` | Solo crea `COLLECTOR` en su tenant |
 | `GET` | `/api/v1/users` | Admin u owner | Owner limitado a su tenant |

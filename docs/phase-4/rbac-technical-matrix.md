@@ -24,6 +24,7 @@ El `lender_id` nunca se acepta como identidad confiable del cliente. Los filtros
 | `POST /auth/change-password` | Access token | Cualquier rol asignado excepto `LENDER_VIEWER` | Solo cuenta propia | `AUTH_PASSWORD_CHANGED` |
 | `POST /lenders` | Access token | `PLATFORM_ADMIN` | Crea tenant y owner | `LENDER_CREATED` |
 | `GET /lenders` | Access token | `PLATFORM_ADMIN` | Metadatos globales, sin datos financieros | No |
+| `GET /lenders/{id}/owner` | Access token | `PLATFORM_ADMIN` | Datos de contacto del prestamista: CI, nacimiento, dirección y celular | No |
 | `PATCH /lenders/{id}/status` | Access token | `PLATFORM_ADMIN` | Tenant por UUID global | `LENDER_STATUS_CHANGED` |
 | `GET /platform/summary` | Access token | `PLATFORM_ADMIN` | Cuatro agregados administrativos, sin prestatarios ni finanzas | No |
 | `GET /platform/organizations` | Access token | `PLATFORM_ADMIN` | Metadatos administrativos paginados | No |
