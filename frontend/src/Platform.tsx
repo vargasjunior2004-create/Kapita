@@ -100,7 +100,7 @@ function OrganizationForm({ onCancel, onCreated }: {
     <p className="section-copy">El cambio obligatorio de contraseña en el primer acceso aún está pendiente.</p>
     {error && <p className="notice notice-error" role="alert">{error}</p>}
     <div className="platform-form-actions">
-      <button className="button button-dark" disabled={busy} type="submit">{busy ? 'Registrando...' : 'Crear organización'}</button>
+      <button className="button button-dark" disabled={busy} type="submit">{busy ? 'Registrando...' : 'Guardar organización'}</button>
       <button className="button button-quiet" disabled={busy} onClick={onCancel} type="button">Cancelar</button>
     </div>
   </form>;
@@ -203,7 +203,7 @@ export function PlatformWorkspace({ view }: { view: PlatformView }) {
       <p className="section-kicker">ADMINISTRACIÓN / PLATAFORMA</p>
       <h2 id="platform-title">{title}</h2>
       <p className="section-copy">Información y gestión global de Kapita.</p>
-      {view === 'organizations' && !creating && <button className="button button-dark" onClick={() => { setCreated(null); setNotice(''); setCreating(true); }} type="button">Registrar organización</button>}
+      {view === 'organizations' && !creating && <button className="button button-dark" onClick={() => { setCreated(null); setNotice(''); setCreating(true); }} type="button"> + Agregar organización</button>}
     </div>
     {view === 'organizations' && creating && <OrganizationForm onCancel={() => setCreating(false)} onCreated={(organization) => {
       setCreating(false);
@@ -237,7 +237,7 @@ export function PlatformWorkspace({ view }: { view: PlatformView }) {
         <tbody>{organizations.items.map((organization) => {
           const owners = accounts.filter((account) => account.lender_id === organization.id);
           return <tr key={organization.id}>
-            <td data-label="Organización"><div><strong>{organization.name}</strong><small>{organization.slug}</small></div></td>
+            <td data-label="Organización"><div><strong>{organization.name}</strong><small>Acceso: {organization.slug}</small><small>UUID: {organization.id}</small></div></td>
             <td data-label="Prestamista propietario">{owners.length ? owners.map((owner) => owner.full_name || owner.email).join(', ') : 'Sin propietario'}</td>
             <td data-label="Registro">{dateTime(organization.created_at)}</td>
             <td data-label="Estado"><span className={`status-tag ${organization.status.toLowerCase()}`}>{statusLabel(organization.status)}</span></td>
