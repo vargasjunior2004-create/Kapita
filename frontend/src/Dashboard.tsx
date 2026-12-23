@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { CalendarDays, CircleAlert, HandCoins, HeartHandshake, WalletCards } from 'lucide-react';
 import { getOperationsDashboard, OperationsDashboardSummary, ReportDetailPage, ReportMetric } from './api';
 import { DashboardDetail } from './DashboardDetail';
+import { ErrorState, LoadingState } from './ui/States';
 
 const moneyFormatter = new Intl.NumberFormat('es-BO', {
   style: 'currency',
@@ -153,16 +154,9 @@ export function OperationsDashboard({ refreshKey }: { refreshKey: number }) {
         </button>
       </form>
 
-      {error && (
-        <div className="notice notice-error" role="alert">
-          <span className="notice-mark" aria-hidden="true">
-            !
-          </span>
-          {error}
-        </div>
-      )}
+      {error && <ErrorState message={error} onRetry={() => void loadReport(report?.period_start ?? startDate, report?.period_end ?? endDate)} />}
       {loading && !report ? (
-        <p className="loading-line">Calculando el resumen de cartera...</p>
+        <div className="surface"><LoadingState label="Calculando el resumen de cartera..." rows={4} variant="cards" /></div>
       ) : (
         report && (
           <>

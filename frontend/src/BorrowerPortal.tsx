@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, CalendarDays, CheckCircle2, CircleUserRound, Clock3, WalletCards } from 'lucide-react';
 import { BorrowerSummary, getLoan, getLoans, getMyBorrower, LoanDetail } from './api';
+import { ErrorState, LoadingState } from './ui/States';
 
 type View = 'home' | 'loans' | 'history' | 'account';
 
@@ -111,13 +112,14 @@ export function BorrowerPortal({ onOpenLoan, onAccount, onSecurity, refreshKey, 
   }, [refreshKey, attempt]);
 
   if (loading) return <section className="borrower-portal" aria-busy="true">
-    <p role="status">Cargando tus préstamos...</p>
-    <div className="borrower-skeleton borrower-skeleton-hero" />
-    <div className="borrower-skeleton-row"><div className="borrower-skeleton" /><div className="borrower-skeleton" /></div>
+    <LoadingState label="Cargando tus préstamos..." rows={3} variant="cards" />
   </section>;
   if (error) return <section className="borrower-portal">
-    <div className="notice notice-error" role="alert">{error}</div>
-    <button className="button button-dark" onClick={() => setAttempt((value) => value + 1)} type="button">Volver a intentar</button>
+    <ErrorState
+      message={error}
+      onRetry={() => setAttempt((value) => value + 1)}
+      retryLabel="Volver a intentar"
+    />
   </section>;
   if (!borrower) return <div className="notice notice-error" role="alert">No se pudo cargar tu cuenta.</div>;
 

@@ -9,6 +9,8 @@ import {
   LoanSummary,
   OperationsDashboardSummary,
 } from './api';
+import { Pagination } from './ui/Pagination';
+import { EmptyState, ErrorState, LoadingState } from './ui/States';
 
 type ViewerSection = 'dashboard' | 'portfolio' | 'borrowers';
 
@@ -132,64 +134,90 @@ function DashboardReadout({ report }: { report: OperationsDashboardSummary }) {
 }
 
 function LoansReadout({ loans }: { loans: LoanSummary[] }) {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   if (loans.length === 0) {
-    return <p className="empty-state">Todavía no hay préstamos en esta demo.</p>;
+    return <EmptyState title="Todavía no hay préstamos en esta demo." />;
   }
-
+  const visible = loans.slice((page - 1) * pageSize, page * pageSize);
   return (
-    <div className="lender-viewer-table-wrap">
-      <table className="lender-viewer-table">
-        <thead>
-          <tr>
-            <th scope="col">Prestatario</th>
-            <th scope="col">Capital</th>
-            <th scope="col">Total acordado</th>
-            <th scope="col">Plazo</th>
-            <th scope="col">Frecuencia</th>
-            <th scope="col">Estado</th>
-          </tr>
-        </thead>
-        <tbody>
-          {loans.map((loan) => (
-            <tr key={loan.id}>
-              <th scope="row">{loan.borrower_name}</th>
-              <td>{formatMoney(loan.principal_amount)}</td>
-              <td>{formatMoney(loan.total_payable)}</td>
-              <td>{loan.term_count} cuotas</td>
-              <td>{frequencyLabels[loan.frequency_type]}</td>
-              <td>{loanStatusLabels[loan.status] || loan.status}</td>
+    <>
+      <div className="lender-viewer-table-wrap">
+        <table className="lender-viewer-table">
+          <thead>
+            <tr>
+              <th scope="col">Prestatario</th>
+              <th scope="col">Capital</th>
+              <th scope="col">Total acordado</th>
+              <th scope="col">Plazo</th>
+              <th scope="col">Frecuencia</th>
+              <th scope="col">Estado</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {visible.map((loan) => (
+              <tr key={loan.id}>
+                <th scope="row">{loan.borrower_name}</th>
+                <td data-label="Capital">{formatMoney(loan.principal_amount)}</td>
+                <td data-label="Total acordado">{formatMoney(loan.total_payable)}</td>
+                <td data-label="Plazo">{loan.term_count} cuotas</td>
+                <td data-label="Frecuencia">{frequencyLabels[loan.frequency_type]}</td>
+                <td data-label="Estado"><span className="status-tag activo">{loanStatusLabels[loan.status] || loan.status}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Pagination
+        ariaLabel="Páginas de préstamos de la demo"
+        onPage={setPage}
+        onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+        page={page}
+        pageSize={pageSize}
+        rangeLabel
+        total={loans.length}
+      />
+    </>
   );
 }
 
 function BorrowersReadout({ borrowers }: { borrowers: BorrowerSummary[] }) {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   if (borrowers.length === 0) {
-    return <p className="empty-state">Todavía no hay prestatarios en esta demo.</p>;
+    return <EmptyState title="Todavía no hay prestatarios en esta demo." />;
   }
-
+  const visible = borrowers.slice((page - 1) * pageSize, page * pageSize);
   return (
-    <div className="lender-viewer-table-wrap">
-      <table className="lender-viewer-table">
-        <thead>
-          <tr>
-            <th scope="col">Prestatario</th>
-            <th scope="col">Estado</th>
-          </tr>
-        </thead>
-        <tbody>
-          {borrowers.map((borrower) => (
-            <tr key={borrower.id}>
-              <th scope="row">{borrower.full_name}</th>
-              <td>{borrower.status === 'ACTIVE' ? 'Activo' : 'Inactivo'}</td>
+    <>
+      <div className="lender-viewer-table-wrap">
+        <table className="lender-viewer-table">
+          <thead>
+            <tr>
+              <th scope="col">Prestatario</th>
+              <th scope="col">Estado</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {visible.map((borrower) => (
+              <tr key={borrower.id}>
+                <th scope="row">{borrower.full_name}</th>
+                <td data-label="Estado"><span className={`status-tag ${borrower.status.toLowerCase()}`}>{borrower.status === 'ACTIVE' ? 'Activo' : 'Inactivo'}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Pagination
+        ariaLabel="Páginas de prestatarios de la demo"
+        onPage={setPage}
+        onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+        page={page}
+        pageSize={pageSize}
+        rangeLabel
+        total={borrowers.length}
+      />
+    </>
   );
 }
 
@@ -248,15 +276,14 @@ export function LenderViewer({
         Cuenta de demostración, solo consulta. Esta instancia debe usar únicamente datos sintéticos; no ingreses información real.
       </p>
       {error && (
-        <div className="notice notice-error" role="alert">
-          {error}
-          <button className="button button-quiet" onClick={() => setRetry((value) => value + 1)} type="button">
-            Reintentar carga
-          </button>
-        </div>
+        <ErrorState
+          message={error}
+          onRetry={() => setRetry((value) => value + 1)}
+          retryLabel="Reintentar carga"
+        />
       )}
       {loading ? (
-        <p className="loading-line" role="status">Cargando información de la demo...</p>
+        <LoadingState label="Cargando información de la demo..." rows={3} variant="cards" />
       ) : error ? null : section === 'dashboard' && report ? (
         <DashboardReadout report={report} />
       ) : section === 'portfolio' ? (
@@ -264,7 +291,7 @@ export function LenderViewer({
       ) : section === 'borrowers' ? (
         <BorrowersReadout borrowers={borrowers} />
       ) : (
-        <p className="empty-state">No hay información disponible para esta vista.</p>
+        <EmptyState title="No hay información disponible para esta vista." />
       )}
     </section>
   );

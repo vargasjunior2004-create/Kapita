@@ -7,6 +7,8 @@ import {
   ReportDetailPage,
   ReportMetric,
 } from './api';
+import { Pagination } from './ui/Pagination';
+import { EmptyState, LoadingState } from './ui/States';
 
 const metricTitles: Record<ReportMetric, string> = {
   active: 'Saldo activo por cobrar',
@@ -140,21 +142,23 @@ export function DashboardDetail({
         <button className="button button-dark" onClick={onClose} type="button">Cerrar detalle</button>
       </div>
       <p className="dashboard-detail-note">Corte {as_of} · período {period_start} — {period_end} · hora de Bolivia</p>
-      {loading && <p role="status">Cargando detalle...</p>}
+      {loading && <LoadingState label="Cargando detalle..." rows={3} variant="inline" />}
       {error && <p className="notice notice-error" role="alert">{error}</p>}
       {!loading && !error && detail && (
         detail.items.length ? (
           <ul className="dashboard-detail-list">
             {detail.items.map((item, index) => <DetailItem key={`${detail.page}-${index}`} item={item} />)}
           </ul>
-        ) : <p>No hay registros para este indicador.</p>
+        ) : <EmptyState title="No hay registros para este indicador." />
       )}
-      {detail && detail.total_count > detail.page_size && (
-        <nav aria-label="Páginas del detalle" className="dashboard-detail-pagination">
-          <button className="button" disabled={loading || detail.page <= 1} onClick={() => void changePage(detail.page - 1)} type="button">Anterior</button>
-          <span>Página {detail.page} de {Math.ceil(detail.total_count / detail.page_size)}</span>
-          <button className="button" disabled={loading || detail.page * detail.page_size >= detail.total_count} onClick={() => void changePage(detail.page + 1)} type="button">Siguiente</button>
-        </nav>
+      {detail && (
+        <Pagination
+          ariaLabel="Páginas del detalle"
+          onPage={(next) => { if (!loading) void changePage(next); }}
+          page={detail.page}
+          pageSize={detail.page_size}
+          total={detail.total_count}
+        />
       )}
     </section>
   );

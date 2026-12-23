@@ -1,6 +1,10 @@
 import { FormEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { cashDateTime } from './cashFormatting';
 import { IdentifierConfirmation, RecordIdentifier } from './RecordIdentifier';
+import { Button } from './ui/Button';
+import { Pagination } from './ui/Pagination';
+import { EmptyState as SharedEmptyState, ErrorState, LoadingState } from './ui/States';
+import { ToastBoundary, useToast } from './ui/Toast';
 import {
   ApiError,
   applyCredit,
@@ -25,7 +29,7 @@ import {
   getLoan,
   getLoanCondonations,
   getLoanPayments,
-  getLoans,
+  getLoansPage,
   getCreditBalance,
   getUsers,
   InstallmentSummary,
@@ -65,22 +69,15 @@ function errorText(error: unknown) {
 }
 
 function ErrorNotice({ children }: { children: string }) {
-  return (
-    <div className="notice notice-error" role="alert">
-      <span className="notice-mark" aria-hidden="true">
-        !
-      </span>
-      {children}
-    </div>
-  );
+  return <ErrorState message={children} />;
 }
 
-function LoadingLine() {
-  return <p className="loading-line">Cargando información...</p>;
+function LoadingLine({ label = 'Cargando información...', rows = 2 }: { label?: string; rows?: number }) {
+  return <LoadingState label={label} rows={rows} variant="list" />;
 }
 
 function EmptyState({ children }: { children: string }) {
-  return <p className="empty-state">{children}</p>;
+  return <SharedEmptyState title={children} />;
 }
 
 export function CollectionQueue({
@@ -207,6 +204,11 @@ export function CollectionQueue({
 }
 
 export function BorrowersWorkspace({ refreshKey }: { refreshKey: number }) {
+  return <ToastBoundary><BorrowersWorkspaceContent refreshKey={refreshKey} /></ToastBoundary>;
+}
+
+function BorrowersWorkspaceContent({ refreshKey }: { refreshKey: number }) {
+  const toast = useToast();
   const [borrowers, setBorrowers] = useState<BorrowerSummary[]>([]);
   const [view, setView] = useState<'search' | 'create' | 'detail'>('search');
   const [searchField, setSearchField] = useState<BorrowerSearchField>('name');
@@ -223,7 +225,6 @@ export function BorrowersWorkspace({ refreshKey }: { refreshKey: number }) {
   const [saved, setSaved] = useState<{ id: string; name: string } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [manageError, setManageError] = useState('');
-  const [manageSaved, setManageSaved] = useState('');
   const [manageBusy, setManageBusy] = useState(false);
   const [editVersion, setEditVersion] = useState(0);
   const selectedBorrower = borrowers.find((borrower) => borrower.id === selectedId);
@@ -304,7 +305,6 @@ export function BorrowersWorkspace({ refreshKey }: { refreshKey: number }) {
     ) return;
     setManageBusy(true);
     setManageError('');
-    setManageSaved('');
     try {
       const borrower = await updateBorrower(selectedBorrower.id, {
         full_name: String(form.get('full_name') ?? ''),
@@ -318,7 +318,7 @@ export function BorrowersWorkspace({ refreshKey }: { refreshKey: number }) {
         current.map((item) => (item.id === borrower.id ? borrower : item)),
       );
       setEditVersion((version) => version + 1);
-      setManageSaved('Datos del prestatario actualizados.');
+      toast.success('Datos del prestatario actualizados.');
     } catch (cause) {
       setManageError(errorText(cause));
     } finally {
@@ -333,7 +333,6 @@ export function BorrowersWorkspace({ refreshKey }: { refreshKey: number }) {
     const form = new FormData(formElement);
     setManageBusy(true);
     setManageError('');
-    setManageSaved('');
     try {
       const portal = await createBorrowerPortalAccount(selectedBorrower.id, {
         email: String(form.get('email') ?? ''),
@@ -355,7 +354,7 @@ export function BorrowersWorkspace({ refreshKey }: { refreshKey: number }) {
         ),
       );
       formElement.reset();
-      setManageSaved('Cuenta de portal creada. Entrega la contraseña por un medio seguro.');
+      toast.success('Cuenta de portal creada. Entrega la contraseña por un medio seguro.');
     } catch (cause) {
       setManageError(errorText(cause));
     } finally {
@@ -416,7 +415,7 @@ export function BorrowersWorkspace({ refreshKey }: { refreshKey: number }) {
           {!search ? (
             <p className="section-copy">Pulsa Buscar para consultar los prestatarios.</p>
           ) : loading ? (
-            <LoadingLine />
+            <LoadingLine label="Cargando prestatarios..." rows={3} />
           ) : !searchError && borrowers.length === 0 ? (
             <EmptyState>No se encontraron prestatarios para esta búsqueda.</EmptyState>
           ) : !searchError && (
@@ -437,7 +436,6 @@ export function BorrowersWorkspace({ refreshKey }: { refreshKey: number }) {
                       onClick={() => {
                         setSelectedId(borrower.id);
                         setManageError('');
-                        setManageSaved('');
                         setView('detail');
                       }} type="button">
                       Gestionar<span className="sr-only"> {borrower.full_name}</span>
@@ -447,14 +445,14 @@ export function BorrowersWorkspace({ refreshKey }: { refreshKey: number }) {
               </div>
             </>
           )}
-          {search && !loading && !searchError && (total > pageSize || search.page > 1) && (
-            <nav aria-label="Páginas de prestatarios" className="borrower-pagination">
-              <button className="button button-outline button-small" disabled={search.page === 1}
-                onClick={() => setSearch((current) => current && ({ ...current, page: current.page - 1 }))} type="button">Anterior</button>
-              <span>Página {search.page} de {Math.max(1, Math.ceil(total / pageSize))}</span>
-              <button className="button button-outline button-small" disabled={search.page * pageSize >= total}
-                onClick={() => setSearch((current) => current && ({ ...current, page: current.page + 1 }))} type="button">Siguiente</button>
-            </nav>
+          {search && !loading && !searchError && (
+            <Pagination
+              ariaLabel="Páginas de prestatarios"
+              onPage={(next) => setSearch((current) => current && ({ ...current, page: next }))}
+              page={search.page}
+              pageSize={pageSize}
+              total={total}
+            />
           )}
         </div>
       )}
@@ -571,7 +569,6 @@ export function BorrowersWorkspace({ refreshKey }: { refreshKey: number }) {
               </form>
             )}
             {manageError && <ErrorNotice>{manageError}</ErrorNotice>}
-            {manageSaved && <p className="success-message" role="status">{manageSaved}</p>}
           </div>
         </div>
         </>
@@ -589,44 +586,71 @@ export function PortfolioWorkspace({
   onOpenLoan: (loanId: string) => void;
   refreshKey: number;
 }) {
-  const [loans, setLoans] = useState<LoanSummary[]>([]);
+  return (
+    <ToastBoundary>
+      <PortfolioContent isOwner={isOwner} onOpenLoan={onOpenLoan} refreshKey={refreshKey} />
+    </ToastBoundary>
+  );
+}
+
+function PortfolioContent({
+  isOwner,
+  onOpenLoan,
+  refreshKey,
+}: {
+  isOwner: boolean;
+  onOpenLoan: (loanId: string) => void;
+  refreshKey: number;
+}) {
+  const toast = useToast();
+  const [result, setResult] = useState<{ items: LoanSummary[]; total: number; page: number; page_size: number } | null>(null);
   const [borrowers, setBorrowers] = useState<BorrowerSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [saved, setSaved] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [searchInput, setSearchInput] = useState('');
+  const [statusInput, setStatusInput] = useState('');
+  const [filters, setFilters] = useState({ search: '', status: '' });
+  const [reloadVersion, setReloadVersion] = useState(0);
+
+  useEffect(() => {
+    if (!isOwner) return;
+    let active = true;
+    getBorrowers()
+      .then((rows) => { if (active) setBorrowers(rows); })
+      .catch((cause: unknown) => { if (active) setError(errorText(cause)); });
+    return () => { active = false; };
+  }, [isOwner, refreshKey]);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError('');
-    const requests: [Promise<LoanSummary[]>, Promise<BorrowerSummary[]> | null] = [
-      getLoans(),
-      isOwner ? getBorrowers() : null,
-    ];
-    Promise.all([requests[0], requests[1] ?? Promise.resolve([])])
-      .then(([loanRows, borrowerRows]) => {
+    getLoansPage({
+      page,
+      pageSize,
+      search: filters.search || undefined,
+      status: filters.status || undefined,
+    })
+      .then((data) => {
         if (!active) return;
-        setLoans(loanRows);
-        setBorrowers(borrowerRows);
+        setResult(data);
+        if (data.items.length === 0 && data.total > 0 && page > 1) {
+          setPage(Math.ceil(data.total / pageSize));
+        }
       })
-      .catch((cause: unknown) => {
-        if (active) setError(errorText(cause));
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isOwner, refreshKey]);
+      .catch((cause: unknown) => { if (active) setError(errorText(cause)); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [filters, page, pageSize, refreshKey, reloadVersion]);
 
   async function submitLoan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setError('');
-    setSaved('');
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const frequencyType = String(form.get('frequency_type')) as FrequencyType;
@@ -641,16 +665,20 @@ export function PortfolioWorkspace({
         frequency_config: frequencyType === 'CUSTOM' ? { interval_days: intervalDays } : {},
         start_date: String(form.get('start_date')),
       });
-      setLoans((current) => [loan, ...current]);
-      setSaved(`Préstamo formalizado para ${loan.borrower_name}.`);
+      toast.success(`Préstamo formalizado para ${loan.borrower_name}.`);
       formElement.reset();
       setShowForm(false);
+      setPage(1);
+      setReloadVersion((value) => value + 1);
     } catch (cause) {
       setError(errorText(cause));
     } finally {
       setSaving(false);
     }
   }
+
+  const total = result?.total ?? 0;
+  const loans = result?.items ?? [];
 
   return (
     <section className="workspace-stack">
@@ -661,17 +689,15 @@ export function PortfolioWorkspace({
           <p className="section-copy">Consulta contratos, cuotas y movimientos de cada préstamo.</p>
         </div>
         {isOwner && (
-          <button
-            className="button button-dark"
+          <Button
             onClick={() => setShowForm((visible) => !visible)}
-            type="button"
+            variant="dark"
           >
             {showForm ? 'Cerrar formulario' : 'Formalizar préstamo'}
-          </button>
+          </Button>
         )}
       </div>
       {error && <ErrorNotice>{error}</ErrorNotice>}
-      {saved && <p className="success-message">{saved}</p>}
 
       {isOwner && showForm && (
         <form className="surface loan-form" onSubmit={submitLoan}>
@@ -729,9 +755,9 @@ export function PortfolioWorkspace({
           {borrowers.length === 0 && (
             <p className="inline-hint">Primero registra un prestatario activo.</p>
           )}
-          <button className="button button-primary" disabled={saving || borrowers.length === 0} type="submit">
+          <Button disabled={saving || borrowers.length === 0} loading={saving} type="submit">
             {saving ? 'Calculando cronograma...' : 'Formalizar y generar cuotas'}
-          </button>
+          </Button>
         </form>
       )}
 
@@ -741,12 +767,41 @@ export function PortfolioWorkspace({
             <span className="eyebrow-index">CONTRATOS</span>
             <h3>Préstamos</h3>
           </div>
-          <span className="count-chip">{loans.length}</span>
+          <span className="count-chip">{total}</span>
         </div>
+        <form
+          className="borrower-search-form loan-filter-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setPage(1);
+            setFilters({ search: searchInput.trim(), status: statusInput });
+          }}
+        >
+          <label className="field">
+            <span>Buscar prestatario</span>
+            <input
+              maxLength={255}
+              placeholder="Nombre del prestatario"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>Estado</span>
+            <select value={statusInput} onChange={(event) => setStatusInput(event.target.value)}>
+              <option value="">Todos</option>
+              <option value="ACTIVO">Activo</option>
+              <option value="ATRASADO">Atrasado</option>
+              <option value="CERRADO">Cerrado</option>
+              <option value="CANCELADO">Cancelado</option>
+            </select>
+          </label>
+          <button className="button button-dark" type="submit">Buscar</button>
+        </form>
         {loading ? (
-          <LoadingLine />
+          <LoadingState label="Cargando préstamos..." rows={5} />
         ) : loans.length === 0 ? (
-          <EmptyState>No hay préstamos para mostrar todavía.</EmptyState>
+          <EmptyState>{filters.search || filters.status ? 'No hay préstamos que coincidan con los filtros.' : 'No hay préstamos para mostrar todavía.'}</EmptyState>
         ) : (
           <div className="loan-list">
             {loans.map((loan) => (
@@ -765,7 +820,9 @@ export function PortfolioWorkspace({
                 </span>
                 <span className="loan-row-amount">
                   <strong>{formatMoney(loan.total_payable)}</strong>
-                  <small>{loan.status.toLowerCase()}</small>
+                  <span className={`status-tag ${loan.status.toLowerCase()}`}>
+                    {loan.status.toLowerCase()}
+                  </span>
                 </span>
                 <span className="row-arrow" aria-hidden="true">
                   →
@@ -774,12 +831,34 @@ export function PortfolioWorkspace({
             ))}
           </div>
         )}
+        {!loading && result && (
+          <Pagination
+            ariaLabel="Páginas de préstamos"
+            onPage={setPage}
+            onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+            page={page}
+            pageSize={pageSize}
+            rangeLabel
+            total={result.total}
+          />
+        )}
       </div>
     </section>
   );
 }
 
-export function LoanWorkspace({
+export function LoanWorkspace(props: {
+  loanId: string;
+  user: UserSummary;
+  refreshKey: number;
+  onRecordPayment: (loanId: string, item: InstallmentSummary) => void;
+  onRefresh: () => void;
+  showHistory?: boolean;
+}) {
+  return <ToastBoundary><LoanWorkspaceContent {...props} /></ToastBoundary>;
+}
+
+function LoanWorkspaceContent({
   loanId,
   user,
   refreshKey,
@@ -794,6 +873,7 @@ export function LoanWorkspace({
   onRefresh: () => void;
   showHistory?: boolean;
 }) {
+  const toast = useToast();
   const isOwner = user.roles.includes('LENDER_OWNER');
   const isCollector = user.roles.includes('COLLECTOR');
   const canOperate = isOwner || isCollector;
@@ -805,7 +885,6 @@ export function LoanWorkspace({
   const [collectors, setCollectors] = useState<UserSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [actionMessage, setActionMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const scheduleId = useId();
@@ -886,7 +965,6 @@ export function LoanWorkspace({
     if (!loan) return;
     setBusy(true);
     setError('');
-    setActionMessage('');
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     try {
@@ -896,9 +974,7 @@ export function LoanWorkspace({
         interest_amount: String(form.get('interest_amount') || '0'),
         reason: String(form.get('reason') || ''),
       });
-      setActionMessage(
-        isOwner ? 'Condonación aplicada y registrada.' : 'Solicitud de condonación enviada.',
-      );
+      toast.success(isOwner ? 'Condonación aplicada y registrada.' : 'Solicitud de condonación enviada.');
       formElement.reset();
       await reload();
       onRefresh();
@@ -912,10 +988,9 @@ export function LoanWorkspace({
   async function handleCondonationDecision(condonationId: string, approved: boolean) {
     setBusy(true);
     setError('');
-    setActionMessage('');
     try {
       await decideCondonation(condonationId, approved);
-      setActionMessage(approved ? 'Condonación autorizada.' : 'Solicitud rechazada.');
+      toast.success(approved ? 'Condonación autorizada.' : 'Solicitud rechazada.');
       await reload();
       onRefresh();
     } catch (cause) {
@@ -934,14 +1009,13 @@ export function LoanWorkspace({
     const form = new FormData(formElement);
     setBusy(true);
     setError('');
-    setActionMessage('');
     try {
       await createReversal(paymentId, {
         amount_reversed: String(form.get('amount_reversed') || ''),
         reason: String(form.get('reason') || ''),
         reviewed_dependents: form.get('reviewed_dependents') === 'on',
       });
-      setActionMessage(isOwner ? 'Reversión aplicada.' : 'Solicitud de reversión enviada.');
+      toast.success(isOwner ? 'Reversión aplicada.' : 'Solicitud de reversión enviada.');
       formElement.reset();
       await reload();
       onRefresh();
@@ -959,10 +1033,9 @@ export function LoanWorkspace({
   ) {
     setBusy(true);
     setError('');
-    setActionMessage('');
     try {
       await decideReversal(reversalId, approved, reviewedDependents);
-      setActionMessage(approved ? 'Reversión autorizada.' : 'Solicitud rechazada.');
+      toast.success(approved ? 'Reversión autorizada.' : 'Solicitud rechazada.');
       await reload();
       onRefresh();
     } catch (cause) {
@@ -979,7 +1052,6 @@ export function LoanWorkspace({
     const form = new FormData(formElement);
     setBusy(true);
     setError('');
-    setActionMessage('');
     try {
       await applyCredit(loan.borrower_id, {
         loan_id: loan.id,
@@ -987,7 +1059,7 @@ export function LoanWorkspace({
         amount: String(form.get('amount') || ''),
         confirmation_source: isOwner ? 'LENDER_DECISION' : 'BORROWER_INSTRUCTION',
       });
-      setActionMessage('Saldo a favor aplicado a la cuota seleccionada.');
+      toast.success('Saldo a favor aplicado a la cuota seleccionada.');
       formElement.reset();
       await reload();
       onRefresh();
@@ -1005,7 +1077,7 @@ export function LoanWorkspace({
     try {
       await assignCollector(loan.id, collectorUserId);
       setAssignments(await getAssignments(loan.id));
-      setActionMessage('Cobrador asignado al préstamo.');
+      toast.success('Cobrador asignado al préstamo.');
     } catch (cause) {
       setError(errorText(cause));
     } finally {
@@ -1020,7 +1092,7 @@ export function LoanWorkspace({
     try {
       await unassignCollector(loan.id, assignmentId);
       setAssignments(await getAssignments(loan.id));
-      setActionMessage('Cobrador desasignado. El historial se conservó.');
+      toast.success('Cobrador desasignado. El historial se conservó.');
       onRefresh();
     } catch (cause) {
       setError(errorText(cause));
@@ -1029,7 +1101,7 @@ export function LoanWorkspace({
     }
   }
 
-  if (loading) return <LoadingLine />;
+  if (loading) return <LoadingState label="Cargando préstamo..." rows={4} />;
   if (error && !loan) return <ErrorNotice>{error}</ErrorNotice>;
   if (!loan) return <EmptyState>No se encontró el préstamo solicitado.</EmptyState>;
 
@@ -1053,7 +1125,6 @@ export function LoanWorkspace({
         </span>
       </div>
       {error && <ErrorNotice>{error}</ErrorNotice>}
-      {actionMessage && <p className="success-message">{actionMessage}</p>}
 
       <div className="surface">
         <button aria-controls={scheduleId} aria-expanded={scheduleOpen}
@@ -1094,7 +1165,7 @@ export function LoanWorkspace({
                   </small>
                 </span>
                 <span className={`status-tag ${installment.status.toLowerCase()}`}>
-                  {                  installment.status.toLowerCase().replace(/_/g, ' ')}
+                  {installment.status.toLowerCase().replace(/_/g, ' ')}
                 </span>
                 {canOperate && Number(installment.total_balance) > 0 && (
                   <button

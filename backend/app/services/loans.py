@@ -31,10 +31,12 @@ from app.schemas.loans import (
     LoanCreate,
     LoanDetail,
     LoanFrequencyChange,
+    LoanPage,
     LoanSummary,
     ScheduleVersionSummary,
 )
 from app.services.audit import record_event
+from app.services.search import apply_text_search
 from app.services.authorization import (
     ensure_borrower_loan_access,
     ensure_collector_loan_access,
@@ -111,14 +113,14 @@ def _loan_summary(loan: Loan, borrower_name: str) -> LoanSummary:
     )
 
 
-def list_loans(
-    db: Session,
+def _visible_loans_statement(
     actor: CurrentUser,
     *,
     borrower_id: UUID | None = None,
     loan_status: LoanStatus | None = None,
-) -> list[LoanSummary]:
-    """List loans visible to an owner, assigned collector or borrower."""
+    search: str | None = None,
+) -> Any:
+    """Build the role-scoped loan query shared by list and pagination."""
     lender_id = actor.lender_id
     if actor.is_platform_admin or lender_id is None:
         raise HTTPException(
@@ -165,9 +167,59 @@ def list_loans(
         statement = statement.where(Loan.borrower_id == borrower_id)
     if loan_status is not None:
         statement = statement.where(Loan.status == loan_status)
+    if search:
+        statement = apply_text_search(statement, (Borrower.full_name,), search)
+    return statement
 
-    rows = db.execute(statement.order_by(Loan.created_at.desc())).all()
+
+def list_loans(
+    db: Session,
+    actor: CurrentUser,
+    *,
+    borrower_id: UUID | None = None,
+    loan_status: LoanStatus | None = None,
+) -> list[LoanSummary]:
+    """List loans visible to an owner, assigned collector or borrower."""
+    statement = _visible_loans_statement(
+        actor,
+        borrower_id=borrower_id,
+        loan_status=loan_status,
+    )
+    rows = db.execute(
+        statement.order_by(Loan.created_at.desc(), Loan.id.desc())
+    ).all()
     return [_loan_summary(loan, borrower_name) for loan, borrower_name in rows]
+
+
+def list_loans_page(
+    db: Session,
+    actor: CurrentUser,
+    *,
+    borrower_id: UUID | None = None,
+    loan_status: LoanStatus | None = None,
+    search: str | None = None,
+    page: int = 1,
+    page_size: int = 10,
+) -> LoanPage:
+    """List loans with database pagination and the same role scope."""
+    statement = _visible_loans_statement(
+        actor,
+        borrower_id=borrower_id,
+        loan_status=loan_status,
+        search=search,
+    )
+    total = db.scalar(select(func.count()).select_from(statement.subquery())) or 0
+    rows = db.execute(
+        statement.order_by(Loan.created_at.desc(), Loan.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    return LoanPage(
+        items=[_loan_summary(loan, borrower_name) for loan, borrower_name in rows],
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
 
 
 def get_loan_for_read(

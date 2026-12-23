@@ -133,3 +133,12 @@ class LoanDetail(LoanSummary):
 
     original_terms: dict[str, Any]
     schedule: ScheduleVersionSummary | None
+
+
+class LoanPage(BaseModel):
+    """Paginated list of loans visible to the current user."""
+
+    items: list[LoanSummary]
+    total: int
+    page: int
+    page_size: int

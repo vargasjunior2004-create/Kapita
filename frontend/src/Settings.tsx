@@ -5,6 +5,9 @@ import {
   LenderProfile,
   updateLenderName,
 } from './api';
+import { Button } from './ui/Button';
+import { LoadingState } from './ui/States';
+import { ToastBoundary, useToast } from './ui/Toast';
 
 export function PasswordSettings({
   onChanged,
@@ -57,12 +60,16 @@ function statusLabel(status: string) {
 }
 
 export function LenderSettings({ onPasswordChanged }: { onPasswordChanged: () => void }) {
+  return <ToastBoundary><LenderSettingsContent onPasswordChanged={onPasswordChanged} /></ToastBoundary>;
+}
+
+function LenderSettingsContent({ onPasswordChanged }: { onPasswordChanged: () => void }) {
+  const toast = useToast();
   const [profile, setProfile] = useState<LenderProfile | null>(null);
   const [name, setName] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -88,13 +95,12 @@ export function LenderSettings({ onPasswordChanged }: { onPasswordChanged: () =>
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
-    setNotice('');
     setSaving(true);
     try {
       const updated = await updateLenderName(name);
       setProfile(updated);
       setName(updated.name);
-      setNotice('Nombre de la organización actualizado.');
+      toast.success('Nombre de la organización actualizado.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo guardar la organización.');
     } finally {
@@ -113,7 +119,7 @@ export function LenderSettings({ onPasswordChanged }: { onPasswordChanged: () =>
         </p>
       </div>
       {loading ? (
-        <p className="surface">Cargando organización...</p>
+        <div className="surface"><LoadingState label="Cargando organización..." rows={2} variant="inline" /></div>
       ) : profile ? (
         <form className="surface form-stack" onSubmit={save}>
           <label className="field">
@@ -137,10 +143,9 @@ export function LenderSettings({ onPasswordChanged }: { onPasswordChanged: () =>
             </label>
           </div>
           {error && <p className="notice notice-error" role="alert">{error}</p>}
-          {notice && <p className="notice notice-success" role="status">{notice}</p>}
-          <button className="button button-dark" disabled={saving} type="submit">
+          <Button loading={saving} variant="dark" type="submit">
             {saving ? 'Guardando...' : 'Guardar organización'}
-          </button>
+          </Button>
         </form>
       ) : (
         <p className="notice notice-error" role="alert">
