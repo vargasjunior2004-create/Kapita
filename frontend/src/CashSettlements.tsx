@@ -16,6 +16,9 @@ import {
   reviewCashPayment,
 } from './api';
 import { cashDateTime, cashMoney } from './cashFormatting';
+import { Pagination } from './ui/Pagination';
+import { LoadingState } from './ui/States';
+import { ToastBoundary, useToast } from './ui/Toast';
 
 function errorText(cause: unknown) {
   return cause instanceof Error ? cause.message : 'No se pudo completar la operación.';
@@ -102,9 +105,16 @@ function PaymentDetails({ payments, isOwner, onReviewed, allowReview = false }: 
   );
 }
 
-export function CashSettlements({ isOwner, collectorId, initialSettlementId }: {
+export function CashSettlements(props: {
   isOwner: boolean; collectorId?: string; initialSettlementId?: string;
 }) {
+  return <ToastBoundary><CashSettlementsContent {...props} /></ToastBoundary>;
+}
+
+function CashSettlementsContent({ isOwner, collectorId, initialSettlementId }: {
+  isOwner: boolean; collectorId?: string; initialSettlementId?: string;
+}) {
+  const toast = useToast();
   const [preview, setPreview] = useState<CashPreview | null>(null);
   const [list, setList] = useState<Page<CashSettlement> | null>(null);
   const [detail, setDetail] = useState<CashSettlementDetail | null>(null);
@@ -115,7 +125,6 @@ export function CashSettlements({ isOwner, collectorId, initialSettlementId }: {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [delivered, setDelivered] = useState('0.00');
   const [justification, setJustification] = useState('');
   const [resubmitJustification, setResubmitJustification] = useState('');
@@ -156,12 +165,12 @@ export function CashSettlements({ isOwner, collectorId, initialSettlementId }: {
   }
 
   async function create(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setError(''); setNotice('');
+    event.preventDefault(); setBusy(true); setError('');
     try {
       const requestId = createKey.get(JSON.stringify([delivered, justification]));
       setDetail(await createCashSettlement({ request_id: requestId, delivered_amount: delivered, shortfall_justification: justification || undefined }));
       createKey.clear();
-      setDelivered('0.00'); setJustification(''); setNotice('Rendición presentada.'); setVersion((value) => value + 1);
+      setDelivered('0.00'); setJustification(''); toast.success('Rendición presentada.'); setVersion((value) => value + 1);
     } catch (cause) { setError(errorText(cause)); }
     finally { setBusy(false); }
   }
@@ -169,26 +178,26 @@ export function CashSettlements({ isOwner, collectorId, initialSettlementId }: {
   async function deliver(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!detail) return;
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true); setError('');
     try {
       const requestId = deliveryKey.get(`${detail.id}:${extra}`);
       setDetail(await addCashDelivery(detail.id, requestId, extra));
       deliveryKey.clear();
-      setExtra(''); setNotice('Entrega registrada en el mismo arqueo.'); setVersion((value) => value + 1);
+      setExtra(''); toast.success('Entrega registrada en el mismo arqueo.'); setVersion((value) => value + 1);
     } catch (cause) { setError(errorText(cause)); }
     finally { setBusy(false); }
   }
 
   async function action(kind: 'confirm' | 'observe' | 'resubmit') {
     if (!detail) return;
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true); setError('');
     try {
       const result = kind === 'confirm'
         ? await confirmCashSettlement(detail.id)
         : kind === 'observe'
           ? await observeCashSettlement(detail.id, observation)
           : await resubmitCashSettlement(detail.id, resubmitJustification);
-      setDetail(result); setObservation(''); setResubmitJustification(''); setNotice('Arqueo actualizado.'); setVersion((value) => value + 1);
+      setDetail(result); setObservation(''); setResubmitJustification(''); toast.success('Arqueo actualizado.'); setVersion((value) => value + 1);
     } catch (cause) { setError(errorText(cause)); }
     finally { setBusy(false); }
   }
@@ -196,15 +205,14 @@ export function CashSettlements({ isOwner, collectorId, initialSettlementId }: {
   function reviewed() {
     setVersion((value) => value + 1);
     if (detail) void refreshDetail(detail.id, detail.payments_page);
-    setNotice('Revisión registrada.');
+    toast.success('Revisión registrada.');
   }
 
   return (
     <section className="workspace-stack">
       <div className="page-heading"><p className="section-kicker">RENDICIÓN DE EFECTIVO</p><h2>{isOwner ? 'Arqueos' : 'Mi arqueo'}</h2><p className="section-copy">Las entregas se registran en la rendición, no como pagos de préstamos.</p></div>
-      {notice && <p className="notice notice-success" role="status">{notice}</p>}
       {error && <p className="notice notice-error" role="alert">{error}</p>}
-      {loading && <p>Cargando arqueos...</p>}
+      {loading && <LoadingState label="Cargando arqueos..." rows={3} />}
       {preview && (
         <div className="surface">
           <div className="surface-heading"><span className="eyebrow-index">DESDE {preview.cutoff_date}</span><h3>Efectivo no rendido y medios electrónicos</h3></div>
@@ -215,7 +223,7 @@ export function CashSettlements({ isOwner, collectorId, initialSettlementId }: {
           </div>
           {preview.expected_amount === null && <p className="notice notice-error">Hay pagos sin clasificar o reversiones sin verificar; revisa todas las páginas.</p>}
           <PaymentDetails payments={preview.payments} isOwner={isOwner} onReviewed={reviewed} />
-          {preview.total > preview.page_size && <nav aria-label="Páginas de pagos pendientes" className="borrower-pagination"><button className="button button-quiet" disabled={previewPage === 1} onClick={() => setPreviewPage(previewPage - 1)} type="button">Anterior</button><span>Página {previewPage}</span><button className="button button-quiet" disabled={previewPage * preview.page_size >= preview.total} onClick={() => setPreviewPage(previewPage + 1)} type="button">Siguiente</button></nav>}
+          <Pagination ariaLabel="Páginas de pagos pendientes" page={previewPage} total={preview.total} pageSize={preview.page_size} onPage={setPreviewPage} />
           {!isOwner && <form className="reports-filters" onSubmit={create}><label className="field"><span>Importe que entregas ahora</span><input required min="0" step="0.01" type="number" value={delivered} onChange={(event) => setDelivered(event.target.value)} /></label>{preview.expected_amount !== null && Number(delivered) < Number(preview.expected_amount) && <label className="field"><span>Justificación del faltante</span><textarea required maxLength={1000} value={justification} onChange={(event) => setJustification(event.target.value)} /></label>}<button className="button button-primary" disabled={busy || preview.expected_amount === null || preview.cash_payment_count === 0} type="submit">Presentar rendición</button></form>}
         </div>
       )}
@@ -228,7 +236,7 @@ export function CashSettlements({ isOwner, collectorId, initialSettlementId }: {
         <div className="surface-heading"><span className="eyebrow-index">HISTORIAL</span><h3>Rendiciones</h3></div>
         {list.items.length === 0 && <p>No hay arqueos registrados.</p>}
         <div className="cash-list">{list.items.map((item) => <div className="cash-row" key={item.id}><div><strong>{item.collector_name}</strong><small>{item.settlement_date} · {statusLabel(item.status)} · {item.payment_count} pagos</small><small>{differenceLabel(item.difference)}{item.reversal_incidents ? ` · ${item.reversal_incidents} incidencia(s) por revisar` : ''}</small></div><div><strong>{cashMoney(item.delivered_amount)} / {cashMoney(item.expected_amount)}</strong><button className="button button-quiet" disabled={busy} onClick={() => void open(item.id)} type="button">Ver detalle</button></div></div>)}</div>
-        {list.total > list.page_size && <nav aria-label="Páginas de arqueos" className="borrower-pagination"><button className="button button-quiet" disabled={page === 1} onClick={() => setPage(page - 1)} type="button">Anterior</button><span>Página {page}</span><button className="button button-quiet" disabled={page * list.page_size >= list.total} onClick={() => setPage(page + 1)} type="button">Siguiente</button></nav>}
+        <Pagination ariaLabel="Páginas de arqueos" page={page} total={list.total} pageSize={list.page_size} onPage={setPage} />
       </div>}
       {detail && <div className="surface">
         <div className="surface-heading"><span className="eyebrow-index">{statusLabel(detail.status)}</span><h3>Detalle de rendición</h3></div>
@@ -238,7 +246,7 @@ export function CashSettlements({ isOwner, collectorId, initialSettlementId }: {
         {detail.shortfall_justification && <p>Justificación del faltante: {detail.shortfall_justification}</p>}
         {detail.reversal_incidents > 0 && <p className="notice notice-error">Hay incidencias de revisión que requieren atención.</p>}
         <h4>Pagos incluidos</h4><PaymentDetails payments={detail.payments} isOwner={isOwner} allowReview={detail.status !== 'SUBMITTED'} onReviewed={reviewed} />
-        {detail.payment_count > detail.payments_page_size && <nav aria-label="Páginas de pagos incluidos" className="borrower-pagination"><button className="button button-quiet" disabled={detail.payments_page === 1} onClick={() => void refreshDetail(detail.id, detail.payments_page - 1)} type="button">Anterior</button><span>Página {detail.payments_page}</span><button className="button button-quiet" disabled={detail.payments_page * detail.payments_page_size >= detail.payment_count} onClick={() => void refreshDetail(detail.id, detail.payments_page + 1)} type="button">Siguiente</button></nav>}
+        <Pagination ariaLabel="Páginas de pagos incluidos" page={detail.payments_page} total={detail.payment_count} pageSize={detail.payments_page_size} onPage={(next) => void refreshDetail(detail.id, next)} />
         <h4>Entregas registradas</h4>
         {detail.deliveries.length === 0 ? <p>Aún no hay entregas.</p> : detail.deliveries.map((item) => <p key={item.id}>{cashDateTime(item.created_at)} · {cashMoney(item.amount)} · Registrado por {item.registered_by_name}</p>)}
         {!isOwner && detail.status === 'SUBMITTED' && <form className="reports-filters" onSubmit={deliver}><label className="field"><span>Entrega adicional</span><input required min="0.01" step="0.01" type="number" value={extra} onChange={(event) => setExtra(event.target.value)} /></label><button className="button button-primary" disabled={busy} type="submit">Registrar entrega</button></form>}

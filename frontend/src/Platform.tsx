@@ -15,6 +15,10 @@ import {
   UserSummary,
 } from './api';
 import { IdentifierConfirmation } from './RecordIdentifier';
+import { Button } from './ui/Button';
+import { Pagination } from './ui/Pagination';
+import { LoadingState } from './ui/States';
+import { ToastBoundary, useToast } from './ui/Toast';
 
 export type PlatformView = 'summary' | 'organizations' | 'accounts' | 'audit';
 
@@ -29,15 +33,6 @@ function dateTime(value: string) {
   return new Intl.DateTimeFormat('es-BO', {
     dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/La_Paz',
   }).format(new Date(value));
-}
-
-function Pager({ result, onPage }: { result: Page<unknown>; onPage: (page: number) => void }) {
-  if (result.total <= result.page_size) return null;
-  return <nav aria-label="Paginación" className="borrower-pagination">
-    <button className="button button-quiet" disabled={result.page <= 1} onClick={() => onPage(result.page - 1)} type="button">Anterior</button>
-    <span>Página {result.page} de {Math.ceil(result.total / result.page_size)}</span>
-    <button className="button button-quiet" disabled={result.page * result.page_size >= result.total} onClick={() => onPage(result.page + 1)} type="button">Siguiente</button>
-  </nav>;
 }
 
 type StatusFilter = '' | 'ACTIVE' | 'SUSPENDED';
@@ -148,6 +143,11 @@ function OrganizationForm({ onCancel, onCreated }: {
 }
 
 export function PlatformWorkspace({ view }: { view: PlatformView }) {
+  return <ToastBoundary><PlatformContent view={view} /></ToastBoundary>;
+}
+
+function PlatformContent({ view }: { view: PlatformView }) {
+  const toast = useToast();
   const [summary, setSummary] = useState<PlatformSummary | null>(null);
   const [organizations, setOrganizations] = useState<Page<PlatformOrganization> | null>(null);
   const [audit, setAudit] = useState<Page<PlatformAuditEntry> | null>(null);
@@ -157,7 +157,6 @@ export function PlatformWorkspace({ view }: { view: PlatformView }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<{ id: string; name: string; slug: string } | null>(null);
   const [organizationQuery, setOrganizationQuery] = useState('');
@@ -219,10 +218,9 @@ export function PlatformWorkspace({ view }: { view: PlatformView }) {
     if (!window.confirm(`¿Deseas ${action} ${organization.name}? ${active ? 'Sus usuarios podrán iniciar sesión nuevamente.' : 'Se cerrarán las sesiones de sus usuarios.'}`)) return;
     setBusy(true);
     setError('');
-    setNotice('');
     try {
       await setOrganizationStatus(organization.id, active ? 'ACTIVE' : 'SUSPENDED');
-      setNotice(`Organización ${active ? 'reactivada' : 'suspendida'}.`);
+      toast.success(`Organización ${active ? 'reactivada' : 'suspendida'}.`);
       setRevision((value) => value + 1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo cambiar el estado.');
@@ -237,10 +235,9 @@ export function PlatformWorkspace({ view }: { view: PlatformView }) {
     if (!window.confirm(`¿Deseas ${action} la cuenta de ${account.full_name || account.email}?`)) return;
     setBusy(true);
     setError('');
-    setNotice('');
     try {
       await setUserStatus(account.id, active ? 'ACTIVE' : 'SUSPENDED');
-      setNotice(`Cuenta ${active ? 'reactivada' : 'suspendida'}.`);
+      toast.success(`Cuenta ${active ? 'reactivada' : 'suspendida'}.`);
       setRevision((value) => value + 1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo cambiar el estado.');
@@ -253,13 +250,11 @@ export function PlatformWorkspace({ view }: { view: PlatformView }) {
     event.preventDefault();
     setPage(1);
     setCreated(null);
-    setNotice('');
     setOrganizationSearch({ query: organizationQuery.trim(), status: organizationStatus });
   }
 
   function searchAccounts(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setNotice('');
     setAccountSearch({ query: accountQuery.trim(), status: accountStatus });
   }
 
@@ -278,11 +273,10 @@ export function PlatformWorkspace({ view }: { view: PlatformView }) {
       <p className="section-kicker">ADMINISTRACIÓN / PLATAFORMA</p>
       <h2 id="platform-title">{title}</h2>
       <p className="section-copy">Información y gestión global de Kapita.</p>
-      {view === 'organizations' && !creating && <button className="button button-dark" onClick={() => { setCreated(null); setNotice(''); setCreating(true); }} type="button"> + Agregar organización</button>}
+      {view === 'organizations' && !creating && <Button variant="dark" onClick={() => { setCreated(null); setCreating(true); }}>+ Agregar organización</Button>}
     </div>
     {view === 'organizations' && creating && <OrganizationForm onCancel={() => setCreating(false)} onCreated={(organization) => {
       setCreating(false);
-      setNotice('');
       setCreated(organization);
       setPage(1);
       setRevision((value) => value + 1);
@@ -296,9 +290,8 @@ export function PlatformWorkspace({ view }: { view: PlatformView }) {
       ]}
       onDismiss={() => setCreated(null)}
     />}
-    {notice && <p className="notice notice-success" role="status">{notice}</p>}
-    {error && <div className="notice notice-error" role="alert">{error} <button className="button button-quiet" onClick={() => setRevision((value) => value + 1)} type="button">Reintentar</button></div>}
-    {loading && <div className="surface" role="status">Cargando información...</div>}
+    {error && <div className="notice notice-error error-state" role="alert">{error} <Button size="small" variant="quiet" onClick={() => setRevision((value) => value + 1)}>Reintentar</Button></div>}
+    {loading && <div className="surface"><LoadingState label="Cargando información..." rows={4} variant="cards" /></div>}
     {!loading && !error && view === 'summary' && metrics && <div className="platform-metrics">
       {metrics.map(({ label, value, icon: Icon }) => <article className="platform-metric" key={label}>
         <Icon aria-hidden="true" size={21} />
@@ -337,7 +330,7 @@ export function PlatformWorkspace({ view }: { view: PlatformView }) {
             </tr>;
           })}</tbody>
         </table>
-        <Pager result={organizations} onPage={setPage} />
+        <Pagination ariaLabel="Páginas de organizaciones" page={organizations.page} total={organizations.total} pageSize={organizations.page_size} onPage={setPage} />
       </>}
     </div>}
     {!loading && !error && view === 'accounts' && <div className="surface">
@@ -382,7 +375,7 @@ export function PlatformWorkspace({ view }: { view: PlatformView }) {
           <td data-label="Motivo">{event.reason || '—'}</td>
         </tr>)}</tbody>
       </table>}
-      <Pager result={audit} onPage={setPage} />
+      <Pagination ariaLabel="Páginas de auditoría" page={audit.page} total={audit.total} pageSize={audit.page_size} onPage={setPage} />
     </div>}
   </section>;
 }

@@ -78,6 +78,13 @@ export interface LoanSummary {
   start_date: string;
 }
 
+export interface LoanPage {
+  items: LoanSummary[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
 export interface LoanDetail extends LoanSummary {
   schedule: {
     installments: Array<InstallmentSummary & {
@@ -495,8 +502,14 @@ async function requestResponse(
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
 
   const response = await fetch(`${apiBaseUrl}${path}`, { ...init, headers });
-  if (response.status === 401 && retryAfterRefresh && (await refreshSession())) {
-    return requestResponse(path, init, false);
+  if (response.status === 401 && retryAfterRefresh) {
+    if (await refreshSession()) {
+      return requestResponse(path, init, false);
+    }
+    clearSession();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('kapita:session-expired'));
+    }
   }
   if (!response.ok) {
     let message = 'No se pudo completar la solicitud.';
@@ -624,6 +637,23 @@ export function getMyBorrower() {
 
 export function getLoans() {
   return request<LoanSummary[]>('/loans');
+}
+
+export function getLoansPage(params: {
+  page: number;
+  pageSize: number;
+  search?: string;
+  status?: string;
+  borrowerId?: string;
+}) {
+  const query = new URLSearchParams({
+    page: String(params.page),
+    page_size: String(params.pageSize),
+  });
+  if (params.search) query.set('search', params.search);
+  if (params.status) query.set('status', params.status);
+  if (params.borrowerId) query.set('borrower_id', params.borrowerId);
+  return request<LoanPage>(`/loans/page?${query}`);
 }
 
 export function getLoan(loanId: string) {

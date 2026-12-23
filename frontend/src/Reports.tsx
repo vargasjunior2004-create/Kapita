@@ -8,6 +8,9 @@ import {
   ExportReportType,
   getExportReport,
 } from './api';
+import { Pagination } from './ui/Pagination';
+import { EmptyState, ErrorState, LoadingState } from './ui/States';
+import { ToastBoundary, useToast } from './ui/Toast';
 
 const reportNames: Record<ExportReportType, string> = {
   portfolio: 'Cartera',
@@ -45,6 +48,11 @@ function localDate() {
 }
 
 export function ReportsWorkspace() {
+  return <ToastBoundary><ReportsContent /></ToastBoundary>;
+}
+
+function ReportsContent() {
+  const toast = useToast();
   const today = localDate();
   const [filters, setFilters] = useState<ExportReportFilters>({
     report_type: 'portfolio', start_date: `${today.slice(0, 7)}-01`, end_date: today,
@@ -76,7 +84,7 @@ export function ReportsWorkspace() {
         usesPeriod ? filters : { ...filters, start_date: filters.as_of, end_date: filters.as_of },
       ));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'No se pudo generar el informe.');
+      toast.error(cause instanceof Error ? cause.message : 'No se pudo generar el informe.');
     } finally {
       setBusy(false);
     }
@@ -89,7 +97,7 @@ export function ReportsWorkspace() {
     try {
       setReport(await getExportReport(report.snapshot_id, page));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'No se pudo cargar la página.');
+      toast.error(cause instanceof Error ? cause.message : 'No se pudo cargar la página.');
     } finally {
       setBusy(false);
     }
@@ -110,7 +118,7 @@ export function ReportsWorkspace() {
       link.remove();
       URL.revokeObjectURL(url);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'No se pudo descargar el informe.');
+      toast.error(cause instanceof Error ? cause.message : 'No se pudo descargar el informe.');
     } finally {
       setBusy(false);
     }
@@ -170,8 +178,8 @@ export function ReportsWorkspace() {
       {(usesCutoff || filters.report_type === 'installments') && <p className="section-copy">
         Los saldos son actuales; el corte no reconstruye saldos históricos. Los filtros pueden diferir del dashboard.
       </p>}
-      {busy && <p className="loading-line" role="status">Procesando informe...</p>}
-      {error && <div className="notice notice-error" role="alert">{error}</div>}
+      {busy && !report && <LoadingState label="Procesando informe..." rows={3} />}
+      {error && <ErrorState message={error} />}
       {report && <div className="reports-result" aria-busy={busy}>
         <div className="reports-result-heading">
           <div>
@@ -189,8 +197,8 @@ export function ReportsWorkspace() {
             </button>
           </div>
         </div>
-        {report.total_count === 0 ? <p>No hay registros para los filtros seleccionados.</p> : <>
-          <div className="reports-table-scroll">
+        {report.total_count === 0 ? <EmptyState title="No hay registros para los filtros seleccionados." /> : <>
+          <div aria-label="Tabla del informe" className="reports-table-scroll" role="region" tabIndex={0}>
             <table className="reports-table">
               <thead><tr>{report.columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
               <tbody>{report.items.map((row, index) => <tr key={`${report.page}-${index}`}>
@@ -198,14 +206,13 @@ export function ReportsWorkspace() {
               </tr>)}</tbody>
             </table>
           </div>
-          <div className="reports-pagination">
-            <button className="button button-outline" type="button" disabled={busy || report.page <= 1}
-              onClick={() => void changePage(report.page - 1)}>Anterior</button>
-            <span>Página {report.page} de {Math.ceil(report.total_count / report.page_size)}</span>
-            <button className="button button-outline" type="button"
-              disabled={busy || report.page * report.page_size >= report.total_count}
-              onClick={() => void changePage(report.page + 1)}>Siguiente</button>
-          </div>
+          <Pagination
+            ariaLabel="Páginas del informe"
+            onPage={(next) => { if (!busy) void changePage(next); }}
+            page={report.page}
+            pageSize={report.page_size}
+            total={report.total_count}
+          />
         </>}
       </div>}
     </section>

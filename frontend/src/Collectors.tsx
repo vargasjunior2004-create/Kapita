@@ -25,6 +25,10 @@ import {
 import { AssignmentsPanel } from './Operations';
 import { cashDateTime, cashMoney } from './cashFormatting';
 import { IdentifierConfirmation, RecordIdentifier } from './RecordIdentifier';
+import { Button } from './ui/Button';
+import { Pagination } from './ui/Pagination';
+import { LoadingState } from './ui/States';
+import { ToastBoundary, useToast } from './ui/Toast';
 
 function localToday() {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -80,19 +84,6 @@ export function PeriodFilter({ onApply }: {
   );
 }
 
-function Pager({ page, total, pageSize, onPage }: {
-  page: number; total: number; pageSize: number; onPage: (page: number) => void;
-}) {
-  if (total <= pageSize) return null;
-  return (
-    <nav aria-label="Paginación" className="borrower-pagination">
-      <button className="button button-quiet" disabled={page <= 1} onClick={() => onPage(page - 1)} type="button">Anterior</button>
-      <span>Página {page} de {Math.ceil(total / pageSize)}</span>
-      <button className="button button-quiet" disabled={page * pageSize >= total} onClick={() => onPage(page + 1)} type="button">Siguiente</button>
-    </nav>
-  );
-}
-
 function PaymentList({ collectorId, start, end, validOnly = false }: {
   collectorId?: string; start: string; end: string; validOnly?: boolean;
 }) {
@@ -118,7 +109,7 @@ function PaymentList({ collectorId, start, end, validOnly = false }: {
     <div className="surface">
       <div className="surface-heading"><span className="eyebrow-index">MOVIMIENTOS</span><h3>{validOnly ? 'Cobros vigentes del período' : 'Historial de cobros'}</h3></div>
       {error && <p className="notice notice-error" role="alert">{error}</p>}
-      {loading ? <p>Cargando cobros...</p> : result && (
+      {loading ? <LoadingState label="Cargando cobros..." rows={3} /> : result && (
         <>
           {result.items.length === 0 && <p>No hay cobros en este período.</p>}
           <div className="cash-list">
@@ -129,7 +120,7 @@ function PaymentList({ collectorId, start, end, validOnly = false }: {
               </div>
             ))}
           </div>
-          <Pager page={page} total={result.total} pageSize={result.page_size} onPage={setPage} />
+          <Pagination ariaLabel="Páginas de cobros" page={page} total={result.total} pageSize={result.page_size} onPage={setPage} />
         </>
       )}
     </div>
@@ -151,12 +142,12 @@ function AttendedBorrowers({ start, end }: { start: string; end: string }) {
     return () => { active = false; };
   }, [start, end, page]);
   return <div className="surface"><h4>Prestatarios atendidos</h4>
-    {loading && <p role="status">Cargando prestatarios...</p>}
+    {loading && <LoadingState label="Cargando prestatarios..." rows={2} />}
     {error && <p className="notice notice-error" role="alert">{error}</p>}
     {!loading && !error && result && <>
       {result.items.length === 0 && <p>No hay prestatarios atendidos en este período.</p>}
       {result.items.map((item) => <div className="cash-row" key={item.borrower_id}><strong>{item.borrower_name}</strong><span>{item.payment_count} cobros · {cashMoney(item.collected_amount)}</span></div>)}
-      <Pager page={page} total={result.total} pageSize={result.page_size} onPage={setPage} />
+      <Pagination ariaLabel="Páginas de prestatarios atendidos" page={page} total={result.total} pageSize={result.page_size} onPage={setPage} />
     </>}
   </div>;
 }
@@ -194,7 +185,7 @@ export function CollectorDashboard({ refreshKey, historyOnly = false, onCash }: 
       <div className="page-heading"><p className="section-kicker">MI TRABAJO</p><h2>{historyOnly ? 'Historial de cobros' : 'Mi resumen de cobranza'}</h2><p className="section-copy">Solo tus cobros registrados, según el período seleccionado.</p></div>
       <PeriodFilter onApply={(start, end) => setPeriod({ start, end })} />
       {error && <p className="notice notice-error" role="alert">{error}</p>}
-      {loading && <p>Cargando tu resumen...</p>}
+      {loading && <LoadingState label="Cargando tu resumen..." rows={3} variant="cards" />}
       {!historyOnly && report && !loading && (
         <div className="cash-metrics">
           <button className="surface collector-metric" type="button" onClick={(event) => showDetail('payments', event.currentTarget)}><span className="collector-metric-heading"><span className="data-caption">COBROS VIGENTES</span><ReceiptText aria-hidden="true" size={20} /></span><strong>{report.payment_count}</strong><small>Ver detalle</small></button>
@@ -213,6 +204,11 @@ export function CollectorDashboard({ refreshKey, historyOnly = false, onCash }: 
 }
 
 export function CollectorsWorkspace({ onCash }: { onCash: (collectorId: string) => void }) {
+  return <ToastBoundary><CollectorsContent onCash={onCash} /></ToastBoundary>;
+}
+
+function CollectorsContent({ onCash }: { onCash: (collectorId: string) => void }) {
+  const toast = useToast();
   const [period, setPeriod] = useState(periodPreset('today'));
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
@@ -224,7 +220,6 @@ export function CollectorsWorkspace({ onCash }: { onCash: (collectorId: string) 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [created, setCreated] = useState<{ id: string; name: string } | null>(null);
   const [version, setVersion] = useState(0);
 
@@ -245,7 +240,7 @@ export function CollectorsWorkspace({ onCash }: { onCash: (collectorId: string) 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true); setError('');
     try {
       const collector = await createCollector({
         full_name: String(form.get('full_name') || ''),
@@ -263,7 +258,7 @@ export function CollectorsWorkspace({ onCash }: { onCash: (collectorId: string) 
     setBusy(true); setError('');
     try {
       await setUserStatus(item.id, item.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE');
-      setNotice('Estado actualizado. Las sesiones anteriores permanecerán cerradas.');
+      toast.success('Estado actualizado. Las sesiones anteriores permanecerán cerradas.');
       setVersion((value) => value + 1);
     } catch (cause) { setError(errorText(cause)); }
     finally { setBusy(false); }
@@ -274,14 +269,13 @@ export function CollectorsWorkspace({ onCash }: { onCash: (collectorId: string) 
   }
   return (
     <section className="workspace-stack">
-      <div className="page-heading page-heading-row"><div><p className="section-kicker">EQUIPO</p><h2>Cobradores</h2><p className="section-copy">Administra cuentas, cartera y rendiciones.</p></div><button className="button button-dark" onClick={() => { setCreated(null); setShowCreate(!showCreate); }} type="button">{showCreate ? 'Cerrar' : '+ Agregar cobrador'}</button></div>
+      <div className="page-heading page-heading-row"><div><p className="section-kicker">EQUIPO</p><h2>Cobradores</h2><p className="section-copy">Administra cuentas, cartera y rendiciones.</p></div><Button variant="dark" onClick={() => { setCreated(null); setShowCreate(!showCreate); }}>{showCreate ? 'Cerrar' : '+ Agregar cobrador'}</Button></div>
       {created && <IdentifierConfirmation
         title="Cobrador registrado"
         name={created.name}
         fields={[{ label: 'ID del cobrador', value: created.id }]}
         onDismiss={() => setCreated(null)}
       />}
-      {notice && <p className="notice notice-success" role="status">{notice}</p>}
       {error && <p className="notice notice-error" role="alert">{error}</p>}
       {showCreate && (
         <form className="surface form-stack" onSubmit={create}>
@@ -298,7 +292,7 @@ export function CollectorsWorkspace({ onCash }: { onCash: (collectorId: string) 
         <label className="field"><span>Estado</span><select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}><option value="">Todos</option><option value="ACTIVE">Activo</option><option value="INACTIVE">Inactivo</option><option value="SUSPENDED">Suspendido</option></select></label>
         <button className="button button-dark" type="submit">Buscar</button>
       </form>
-      {loading ? <p>Cargando cobradores...</p> : result && (
+      {loading ? <LoadingState label="Cargando cobradores..." rows={3} /> : result && (
         <div className="surface">
           {result.items.length === 0 && <p>No se encontraron cobradores.</p>}
           <div className="cash-list">{result.items.map((item) => (
@@ -307,7 +301,7 @@ export function CollectorsWorkspace({ onCash }: { onCash: (collectorId: string) 
               <div><strong>{cashMoney(item.collected_amount)}</strong><small>Recaudado en el período</small><div className="cash-actions"><button className="button button-quiet" onClick={() => setSelected(item)} type="button">Gestionar</button><button className="button button-quiet" disabled={busy} onClick={() => void toggleStatus(item)} type="button">{item.status === 'ACTIVE' ? 'Desactivar' : 'Activar'}</button></div></div>
             </div>
           ))}</div>
-          <Pager page={page} total={result.total} pageSize={result.page_size} onPage={setPage} />
+          <Pagination ariaLabel="Páginas de cobradores" page={page} total={result.total} pageSize={result.page_size} onPage={setPage} />
         </div>
       )}
     </section>
@@ -317,6 +311,13 @@ export function CollectorsWorkspace({ onCash }: { onCash: (collectorId: string) 
 function CollectorDetail({ collector, onBack, onCash }: {
   collector: CollectorSummary; onBack: () => void; onCash: (collectorId: string) => void;
 }) {
+  return <ToastBoundary><CollectorDetailContent collector={collector} onBack={onBack} onCash={onCash} /></ToastBoundary>;
+}
+
+function CollectorDetailContent({ collector, onBack, onCash }: {
+  collector: CollectorSummary; onBack: () => void; onCash: (collectorId: string) => void;
+}) {
+  const toast = useToast();
   const [period, setPeriod] = useState(periodPreset('today'));
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
@@ -354,6 +355,7 @@ function CollectorDetail({ collector, onBack, onCash }: {
     try {
       if (collectorId) await assignCollector(selectedLoan.id, collectorId);
       if (assignmentId) await unassignCollector(selectedLoan.id, assignmentId);
+      toast.success(collectorId ? 'Cobrador asignado.' : 'Cobrador desasignado.');
       setVersion((value) => value + 1);
     } catch (cause) { setError(errorText(cause)); }
     finally { setBusy(false); }
@@ -364,6 +366,7 @@ function CollectorDetail({ collector, onBack, onCash }: {
     setBusy(true); setError('');
     try {
       await reassignCollector(selectedLoan.id, assignmentId, collectorId);
+      toast.success('Cobrador reasignado.');
       setVersion((value) => value + 1);
     } catch (cause) { setError(errorText(cause)); }
     finally { setBusy(false); }
@@ -379,11 +382,11 @@ function CollectorDetail({ collector, onBack, onCash }: {
         <button className="button button-dark" type="submit">Buscar préstamos</button>
         <button className="button button-quiet" onClick={() => { setQuery(''); setSearch(''); setPage(1); setSelectedLoan(null); }} type="button">Ver asignados</button>
       </form>
-      {!loans ? <p>Cargando cartera...</p> : (
+      {!loans ? <LoadingState label="Cargando cartera..." rows={3} /> : (
         <div className="surface"><h3>{search ? 'Préstamos encontrados' : 'Préstamos asignados'}</h3>
           {loans.items.length === 0 && <p>No hay préstamos para mostrar.</p>}
           <div className="cash-list">{loans.items.map((loan) => <div className="cash-row" key={loan.id}><div><strong>{loan.borrower_name}</strong><small>{loan.id} · {loan.loan_status} · {loan.assignment_id ? 'Asignado' : 'No asignado'}</small></div><button className="button button-quiet" onClick={() => setSelectedLoan(loan)} type="button">Gestionar asignaciones</button></div>)}</div>
-          <Pager page={page} total={loans.total} pageSize={loans.page_size} onPage={setPage} />
+          <Pagination ariaLabel="Páginas de préstamos del cobrador" page={page} total={loans.total} pageSize={loans.page_size} onPage={setPage} />
         </div>
       )}
       {selectedLoan && <AssignmentsPanel assignments={assignments} collectors={users} busy={busy} onAssign={(id) => void updateAssignment(id)} onUnassign={(id) => void updateAssignment(undefined, id)} onReassign={(assignmentId, id) => void reassign(assignmentId, id)} />}

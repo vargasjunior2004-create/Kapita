@@ -12,6 +12,7 @@ from app.schemas.loans import (
     LoanCreate,
     LoanDetail,
     LoanFrequencyChange,
+    LoanPage,
     LoanSummary,
     ScheduleVersionSummary,
 )
@@ -21,6 +22,7 @@ from app.services.loans import (
     current_schedule,
     get_loan_for_read,
     list_loans,
+    list_loans_page,
     loan_detail,
 )
 
@@ -40,6 +42,28 @@ def get_loans(
         current_user,
         borrower_id=borrower_id,
         loan_status=status_filter,
+    )
+
+
+@router.get("/page", response_model=LoanPage)
+def get_loans_page(
+    current_user: LoanReader,
+    db: DbSession,
+    borrower_id: UUID | None = None,
+    status_filter: Annotated[LoanStatus | None, Query(alias="status")] = None,
+    search: Annotated[str | None, Query(max_length=255)] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 10,
+) -> LoanPage:
+    """List visible loans with server-side pagination and filters."""
+    return list_loans_page(
+        db,
+        current_user,
+        borrower_id=borrower_id,
+        loan_status=status_filter,
+        search=search,
+        page=page,
+        page_size=page_size,
     )
 
 

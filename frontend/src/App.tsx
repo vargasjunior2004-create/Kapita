@@ -33,6 +33,7 @@ import { ReportsWorkspace } from './Reports';
 import { BorrowerPortal } from './BorrowerPortal';
 import { LenderViewer } from './LenderViewer';
 import { PlatformWorkspace } from './Platform';
+import { ToastBoundary, useToast } from './ui/Toast';
 import {
   BorrowersWorkspace,
   CollectionQueue,
@@ -251,13 +252,15 @@ function Workspace({
     installment: InstallmentSummary;
   } | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [notice, setNotice] = useState('');
+  const toast = useToast();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuToggleRef = useRef<HTMLButtonElement>(null);
   const menuCloseRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!menuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     menuCloseRef.current?.focus();
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
@@ -266,7 +269,10 @@ function Workspace({
       }
     }
     document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [menuOpen]);
 
   const navigation: Section[] = isViewer
@@ -288,7 +294,6 @@ function Workspace({
     setPaymentTarget(null);
     setCashCollectorId(undefined);
     setCashSettlementId(undefined);
-    setNotice('');
     setSection(nextSection);
     if (menuOpen) {
       setMenuOpen(false);
@@ -304,7 +309,6 @@ function Workspace({
   function openLoan(loanId: string, history = false) {
     setSelectedLoanId(loanId);
     setLoanHistory(history);
-    setNotice('');
   }
 
   function recordPayment(loanId: string, installment: QueueItem | InstallmentSummary) {
@@ -451,18 +455,6 @@ function Workspace({
         </header>
 
         <div className="content-wrap">
-          {notice && (
-            <div className="notice notice-success" role="status">
-              <span className="notice-mark" aria-hidden="true">
-                ✓
-              </span>
-              {notice}
-              <button onClick={() => setNotice('')} type="button">
-                Cerrar
-              </button>
-            </div>
-          )}
-
           {selectedLoanId ? (
             <div className="detail-screen">
               <button
@@ -546,7 +538,7 @@ function Workspace({
           onClose={() => setPaymentTarget(null)}
           onSaved={(payment) => {
             setPaymentTarget(null);
-            setNotice(`Pago de ${formatAmount(payment.amount_received)} registrado.`);
+            toast.success(`Pago de ${formatAmount(payment.amount_received)} registrado.`);
             setRefreshKey((value) => value + 1);
           }}
         />
@@ -572,7 +564,7 @@ function LoadingScreen() {
   );
 }
 
-export default function App() {
+function AppContent() {
   const [user, setUser] = useState<UserSummary | null>(null);
   const [ready, setReady] = useState(false);
   const [authNotice, setAuthNotice] = useState('');
@@ -612,6 +604,15 @@ export default function App() {
     setAuthNotice('Contraseña actualizada. Ingresa nuevamente con tu nueva contraseña.');
   }
 
+  useEffect(() => {
+    function handleSessionExpired() {
+      setUser(null);
+      setAuthNotice('Tu sesión expiró. Ingresa nuevamente para continuar.');
+    }
+    window.addEventListener('kapita:session-expired', handleSessionExpired);
+    return () => window.removeEventListener('kapita:session-expired', handleSessionExpired);
+  }, []);
+
   if (!ready) return <LoadingScreen />;
   if (!user) {
     return (
@@ -633,4 +634,12 @@ export default function App() {
     </main>;
   }
   return <Workspace onLogout={signOut} user={user} onPasswordChanged={passwordChanged} />;
+}
+
+export default function App() {
+  return (
+    <ToastBoundary>
+      <AppContent />
+    </ToastBoundary>
+  );
 }
